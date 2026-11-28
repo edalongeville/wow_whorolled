@@ -187,6 +187,7 @@ local function Build()
 
   category = Settings.RegisterCanvasLayoutCategory(panel, "WhoRolled")
   Settings.RegisterAddOnCategory(category)
+  ns.BuildAdviceOptions(category)
   ns.optionsPanel = panel
 end
 

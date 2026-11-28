@@ -348,7 +348,12 @@ function ns.RefreshRollFrames()
       showHooked[f] = true
     end
     local ok, id = pcall(function() return f.rollID end)
-    if ok and id and f:IsShown() then ns.UpdateRollFrame(f, RC:DropForRoll(id)) end
+    if ok and id and f:IsShown() then
+      local d = RC:DropForRoll(id)
+      ns.UpdateRollFrame(f, d)
+      local okLink, link = pcall(GetLootRollItemLink, id)
+      ns.ShowAdvice(f, (okLink and link) or (d and d.link))
+    end
   end
 end
 
@@ -930,6 +935,7 @@ function ns.RunTest(count)
     PlaceAt(f, SlotY(f, i))
     f.targetY = f.y
     ShowTestItem(f, item, link)
+    ns.ShowAdvice(f, link)
 
     local d = RC:NewDrop("test:" .. run .. ":" .. i .. ":" .. time(), link)
     d.test = true

@@ -18,6 +18,8 @@ The addon is still being tested.
 - The loot roll frames can be moved anywhere with `/whorolled move`, and stay there
 - `/whorolled test` plays a fake loot roll to check the display without a dungeon, `/whorolled test 5` five at once. The fake rolls are drawn like the game's own roll window (same size, the game's own art, stacked the same way), marked "Test", and are playable: four fake players choose, you click your choice, and the roll ends when everyone has chosen or the timer runs out (no choice = pass)
 
+- **Need / Greed recommendation** next to each loot roll, for your own character: Greed when your class can't use the item, it's lighter armour than yours, your level is too low, or it isn't gear (materials included); Need for an upgrade over what you wear (scored with rough per-spec stat values) or a recipe for one of your professions. Hover over it to see why. The spec is chosen per character in the options (*Recommandation* page) or with `/whorolled spec`, because Forever may not tell addons your talents.
+
 ## Options
 
 Everything is in an options page: **Options -> AddOns -> WhoRolled**, `/whorolled`, or the game's add-on menu (the numbered icon by the minimap: left click for the options, right click for the history). It has the bar toggle and how long the result stays, Move / Reset position / Test roll / Test roll x5 buttons, the history (open, number of items kept, clear), the roll data source and debug messages.
@@ -34,6 +36,8 @@ The same things are available as commands, `/whorolled` (or `/wroll`):
 | `/whorolled move` | show a green anchor to drag the loot roll frames (and their panels) anywhere; close it (X) to lock. The position is saved |
 | `/whorolled reset` | give the loot roll position back to the game (after a `/reload`) |
 | `/whorolled attach` | toggle the bar under the loot rolls |
+| `/whorolled spec [n]` | list or choose this character's spec, for the recommendation |
+| `/whorolled advice [item]` | explain the recommendation for an item (shift-click it) |
 | `/whorolled source auto\|api\|chat` | where roll data comes from (`auto`: the loot history API when the client has it) |
 | `/whorolled status` | diagnostic info (client build, API present, source in use, active rolls) |
 | `/whorolled debug` | print each loot event in the chat |

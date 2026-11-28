@@ -119,6 +119,10 @@ function M.load(opts)
         return cat
       end,
       RegisterAddOnCategory = function() end,
+      RegisterCanvasLayoutSubcategory = function(_, panel, name)
+        M.subcategory = { panel = panel, name = name }
+        return M.subcategory
+      end,
       OpenToCategory = function(id) M.opened = id; M.category.panel._scripts.OnShow(M.category.panel) end,
     },
     C_Timer = { After = function(sec, fn) table.insert(M.timers, { sec, fn }) end },
@@ -157,7 +161,7 @@ function M.load(opts)
   local ns = {}
   M.category, M.opened = nil, nil
   M.created = {}
-  for _, file in ipairs({ "Locales.lua", "Core.lua", "UI.lua", "Options.lua" }) do
+  for _, file in ipairs({ "Locales.lua", "Core.lua", "UI.lua", "Advice.lua", "Options.lua" }) do
     local chunk = assert(loadfile("WhoRolled/" .. file))
     setfenv(chunk, env)
     chunk("WhoRolled", ns)

@@ -10,6 +10,7 @@ local DEFAULTS = {
   attach = true,
   resultTime = 10, -- seconds the bar shows the result
   source = "auto", -- "auto" | "api" | "chat"
+  advice = true,
 }
 
 -- Display order of choices (lower first)
@@ -433,6 +434,7 @@ SLASH_WHOROLLED2 = "/wroll"
 SlashCmdList.WHOROLLED = function(msg)
   local cmd, arg = (msg or ""):lower():match("^%s*(%S*)%s*(.-)%s*$")
   local s = WhoRolledDB.settings
+  local rawArg = (msg or ""):match("^%s*%S*%s*(.-)%s*$") -- item links keep their case
 
   if cmd == "" or cmd == "options" or cmd == "config" then
     ns.OpenOptions()
@@ -455,6 +457,17 @@ SlashCmdList.WHOROLLED = function(msg)
       ns.SetSource(arg)
     else
       Print(L.SOURCE:format(s.source, RC:UseAPI() and "api" or "chat"))
+    end
+  elseif cmd == "advice" then
+    ns.PrintAdvice(rawArg)
+  elseif cmd == "spec" then
+    local n = tonumber(arg)
+    local class = ns.MyClass()
+    if n and ns.SPECS[class or ""] and ns.SPECS[class][n] then
+      ns.SetSpec(n)
+      Print(L.SPEC_SET:format(ns.SpecName(class, n)))
+    else
+      for i = 1, #(ns.SPECS[class or ""] or {}) do Print(("%d – %s"):format(i, ns.SpecName(class, i))) end
     end
   elseif cmd == "status" then
     local _, build, _, iface = GetBuildInfo()

@@ -16,6 +16,8 @@ globals = {
 
 -- WoW API and global strings used (read only).
 read_globals = {
+  "GetProfessions", "GetProfessionInfo", "GetNumSkillLines", "GetSkillLineInfo", "GetItemStats",
+  "GetInventoryItemLink", "UnitLevel", "GetRealmName",
   "C_Texture", "ITEM_QUALITY_COLORS", "LOOT_BORDER_BY_QUALITY", "GroupLootContainer_Update",
   "Ambiguate",
   "BackdropTemplateMixin",
@@ -59,3 +61,8 @@ read_globals = {
 }
 
 files["spec/"] = { std = "+busted" }
+
+-- stat tables and translated sentences read better on one line
+files["WhoRolled/Advice.lua"] = { max_line_length = 140 }
+files["WhoRolled/Locales.lua"] = { max_line_length = false }
+files["spec/whorolled_spec.lua"] = { max_line_length = 150 }

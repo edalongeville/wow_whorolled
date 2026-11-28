@@ -349,7 +349,7 @@ describe("options panel", function()
     env.WhoRolledDB.settings.source = "chat"
     ns.OpenOptions()
     local b = boxes()
-    assert.are.equal(5, #b)
+    assert.are.equal(9, #b) -- 5 on the main page, 4 on the recommendation page (toggle + 3 specs)
     assert.is_false(b[1]:GetChecked())
     assert.is_false(b[2]:GetChecked())
     assert.is_true(b[4]:GetChecked())
@@ -585,5 +585,103 @@ describe("bar under each roll", function()
     assert.is_function(H.globalHooks.GroupLootContainer_Update)
     H.fire("CHAT_MSG_LOOT", "Zed a passé pour : " .. LINK)
     assert.matches(ns.STATE_ICON.pass .. " 1", ns.bars[frame].text:GetText(), 1, true)
+  end)
+end)
+
+describe("recommendation", function()
+  local ns, env
+  -- items: link -> { info (as C_Item.GetItemInfo returns it), stats }
+  local ITEMS
+  local worn
+  local function item(id, quality, minLevel, equipLoc, classID, subclassID, stats)
+    local link = ("|cff1eff00|Hitem:%d::::::::|h[Item %d]|h|r"):format(id, id)
+    ITEMS[link] = { { "Item " .. id, link, quality, 20, minLevel, "", "", 1, equipLoc, 0, 0, classID, subclassID }, stats or {} }
+    return link
+  end
+
+  before_each(function()
+    ns, env = H.load()
+    ITEMS, worn = {}, {}
+    env.UnitLevel = function() return 30 end
+    env.C_Item = {
+      GetItemInfo = function(link) local i = ITEMS[link]; if i then return unpack(i[1]) end end,
+      GetItemStats = function(link) return ITEMS[link] and ITEMS[link][2] end,
+    }
+    env.GetInventoryItemLink = function(_, slot) return worn[slot] end
+    env.GetProfessions = function() return 1, 2 end
+    env.GetProfessionInfo = function(i) return "x", nil, 1, 1, 1, 1, ({ 197, 333 })[i] end
+  end)
+
+  it("needs an upgrade for the chosen spec", function()
+    worn[5] = item(1, 2, 20, "INVTYPE_ROBE", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 5 })
+    local robe = item(2, 2, 25, "INVTYPE_ROBE", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 8, ITEM_MOD_STAMINA_SHORT = 4 })
+    local a = ns.Advise(robe)
+    assert.are.equal("need", a.choice)
+    assert.matches("Amélioration", a.reason, 1, true)
+  end)
+
+  it("greeds a worse item", function()
+    worn[5] = item(1, 2, 20, "INVTYPE_ROBE", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 12 })
+    local robe = item(2, 2, 25, "INVTYPE_ROBE", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 6 })
+    assert.are.equal("greed", ns.Advise(robe).choice)
+  end)
+
+  it("greeds armour and weapons the class can't use, and gear above its level", function()
+    assert.matches("ne peut pas", ns.Advise(item(3, 2, 20, "INVTYPE_CHEST", 4, 3, { ITEM_MOD_INTELLECT_SHORT = 9 })).reason)
+    assert.are.equal("greed", ns.Advise(item(4, 3, 20, "INVTYPE_2HWEAPON", 2, 8, { ITEM_MOD_INTELLECT_SHORT = 9 })).choice)
+    assert.matches("Niveau 40", ns.Advise(item(5, 2, 40, "INVTYPE_HEAD", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 9 })).reason)
+  end)
+
+  it("greeds lighter armour than the class wears", function()
+    env.UnitClass = function() return "Paladin", "PALADIN" end
+    assert.matches("plus légère", ns.Advise(item(6, 2, 20, "INVTYPE_CHEST", 4, 2, { ITEM_MOD_STRENGTH_SHORT = 9 })).reason)
+  end)
+
+  it("needs into an empty slot when the item helps", function()
+    assert.are.equal("need", ns.Advise(item(7, 2, 20, "INVTYPE_FINGER", 4, 0, { ITEM_MOD_INTELLECT_SHORT = 3 })).choice)
+  end)
+
+  it("needs a recipe for one of your professions, greeds the materials", function()
+    assert.are.equal("need", ns.Advise(item(8, 2, 0, "", 9, 2)).choice) -- tailoring recipe
+    assert.are.equal("greed", ns.Advise(item(9, 2, 0, "", 9, 1)).choice) -- leatherworking recipe
+    local cloth = ns.Advise(item(10, 1, 0, "", 7, 5))
+    assert.are.equal("greed", cloth.choice)
+    assert.matches("Couture", cloth.reason, 1, true)
+  end)
+
+  it("uses the spec chosen for this character", function()
+    env.UnitClass = function() return "Paladin", "PALADIN" end
+    worn[5] = item(1, 2, 20, "INVTYPE_CHEST", 4, 3, { ITEM_MOD_STRENGTH_SHORT = 10 })
+    local caster = item(2, 2, 20, "INVTYPE_CHEST", 4, 3, { ITEM_MOD_INTELLECT_SHORT = 12 })
+    env.SlashCmdList.WHOROLLED("spec 3") -- Vindicte
+    assert.are.equal("greed", ns.Advise(caster).choice)
+    env.SlashCmdList.WHOROLLED("spec 1") -- Sacré
+    assert.are.equal("need", ns.Advise(caster).choice)
+    assert.are.equal(1, env.WhoRolledDB.specs["Panda-"] or env.WhoRolledDB.specs["Panda-" .. (env.GetRealmName and env.GetRealmName() or "")])
+  end)
+
+  it("shows a label next to the test rolls, and none when turned off", function()
+    env.C_Item.GetItemInfo = function()
+      return "Pierre de foyer", "|cffffffff|Hitem:6948::::::::|h[Pierre de foyer]|h|r", 1, 1, 0, "", "", 1, "", 0, 0, 15, 0
+    end
+    env.SlashCmdList.WHOROLLED("test")
+    local f = ns.testFrames[1]
+    local tag = ns.adviceTags[f]
+    assert.is_truthy(tag)
+    assert.is_true(tag:IsShown())
+    env.WhoRolledDB.settings.advice = false
+    ns.RefreshAdvice()
+    assert.is_false(tag:IsShown())
+  end)
+
+  it("has an options page with the class's specs", function()
+    env.SlashCmdList.WHOROLLED("")
+    assert.are.equal("Recommandation", H.subcategory.name)
+  end)
+
+  it("explains an item in the chat, keeping the link's case", function()
+    local robe = item(2, 2, 25, "INVTYPE_ROBE", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 8 })
+    env.SlashCmdList.WHOROLLED("advice " .. robe)
+    assert.matches("Besoin", table.concat(H.printed, "\n"), 1, true)
   end)
 end)

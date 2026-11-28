@@ -69,6 +69,54 @@ L.OPT_IN_USE = "In use: %s"
 L.OPT_DEBUG = "Print debug messages in the chat"
 L.OPT_UNAVAILABLE = "The options panel is not available on this client: use /whorolled help"
 L.OPT_COMBAT = "Could not open the options (in combat?): try again out of combat"
+L.ADV_TITLE = "Recommendation"
+L.ADV_INTRO = "Shows Need or Greed next to each loot roll, for your character: its class, level, professions, the gear it wears and the spec chosen below. Hover over it to see why."
+L.OPT_ADVICE = "Show a Need / Greed recommendation next to loot rolls"
+L.OPT_SPEC = "Spec of this character"
+L.ADV_PICK_SPEC = "Choose your spec in the options (WhoRolled > Recommendation) or with /whorolled spec."
+L.ADV_RECIPE = "Recipe for %s, one of your professions"
+L.ADV_NOT_FOR_YOU = "Not useful for you"
+L.ADV_MATERIAL = "Material for %s (you can use it, but materials are Greed)"
+L.ADV_NOT_GEAR = "Not gear"
+L.ADV_POOR = "Poor quality item"
+L.ADV_CANT_WEAR = "Your class can't use this type"
+L.ADV_LIGHTER = "Lighter armour than yours"
+L.ADV_LEVEL = "Requires level %d"
+L.ADV_SPEC = "Spec: %s"
+L.ADV_SCORE_NEW = "This item: %.1f"
+L.ADV_SCORE_OLD = "Worn: %.1f (%s)"
+L.ADV_EMPTY = "nothing"
+L.ADV_EMPTY_SLOT = "Nothing worn in this slot"
+L.ADV_NO_USEFUL_STATS = "No stats useful for your spec"
+L.ADV_UPGRADE = "Upgrade: +%.0f %%"
+L.ADV_NO_UPGRADE = "Not an upgrade (%+.0f %%)"
+L.ADV_USAGE = "Usage: /whorolled advice [item link] (shift-click an item)"
+L.ADV_LOADING = "Item not loaded yet, try again in a second."
+L.SPEC_SET = "Spec: %s"
+L.SPEC_ARMS = "Arms"
+L.SPEC_FURY = "Fury"
+L.SPEC_PROTECTION = "Protection"
+L.SPEC_HOLY = "Holy"
+L.SPEC_RETRIBUTION = "Retribution"
+L.SPEC_BEAST_MASTERY = "Beast Mastery"
+L.SPEC_MARKSMANSHIP = "Marksmanship"
+L.SPEC_SURVIVAL = "Survival"
+L.SPEC_ASSASSINATION = "Assassination"
+L.SPEC_COMBAT = "Combat"
+L.SPEC_SUBTLETY = "Subtlety"
+L.SPEC_DISCIPLINE = "Discipline"
+L.SPEC_SHADOW = "Shadow"
+L.SPEC_ELEMENTAL = "Elemental"
+L.SPEC_ENHANCEMENT = "Enhancement"
+L.SPEC_RESTORATION = "Restoration"
+L.SPEC_ARCANE = "Arcane"
+L.SPEC_FIRE = "Fire"
+L.SPEC_FROST = "Frost"
+L.SPEC_AFFLICTION = "Affliction"
+L.SPEC_DEMONOLOGY = "Demonology"
+L.SPEC_DESTRUCTION = "Destruction"
+L.SPEC_BALANCE = "Balance"
+L.SPEC_FERAL = "Feral"
 L.HELP = {
   "/whorolled – open the options",
   "/whorolled history – show or hide the history",
@@ -76,6 +124,8 @@ L.HELP = {
   "/whorolled reset – give the loot roll position back to the game",
   "/whorolled test [1-10] – play fake rolls (one by default) to check the display",
   "/whorolled attach – toggle the bar under the loot rolls",
+  "/whorolled spec [n] – list or choose this character's spec (for the recommendation)",
+  "/whorolled advice [item] – explain the Need / Greed recommendation for an item",
   "/whorolled source auto|api|chat – where roll data comes from",
   "/whorolled status – show diagnostic info",
   "/whorolled debug – toggle debug messages",
@@ -83,6 +133,54 @@ L.HELP = {
 }
 
 if GetLocale() == "frFR" then
+  L.ADV_TITLE = "Recommandation"
+  L.ADV_INTRO = "Affiche Besoin ou Cupidité à côté de chaque jet de butin, pour votre personnage : sa classe, son niveau, ses métiers, l'équipement porté et la spécialisation choisie ci-dessous. Survolez-la pour voir pourquoi."
+  L.OPT_ADVICE = "Afficher une recommandation Besoin / Cupidité à côté des jets de butin"
+  L.OPT_SPEC = "Spécialisation de ce personnage"
+  L.ADV_PICK_SPEC = "Choisissez votre spécialisation dans les options (WhoRolled > Recommandation) ou avec /whorolled spec."
+  L.ADV_RECIPE = "Recette de %s, un de vos métiers"
+  L.ADV_NOT_FOR_YOU = "Pas utile pour vous"
+  L.ADV_MATERIAL = "Composant de %s (utile pour vous, mais les composants se jouent en Cupidité)"
+  L.ADV_NOT_GEAR = "Pas un équipement"
+  L.ADV_POOR = "Objet de qualité médiocre"
+  L.ADV_CANT_WEAR = "Votre classe ne peut pas utiliser ce type"
+  L.ADV_LIGHTER = "Armure plus légère que la vôtre"
+  L.ADV_LEVEL = "Niveau %d requis"
+  L.ADV_SPEC = "Spécialisation : %s"
+  L.ADV_SCORE_NEW = "Cet objet : %.1f"
+  L.ADV_SCORE_OLD = "Porté : %.1f (%s)"
+  L.ADV_EMPTY = "rien"
+  L.ADV_EMPTY_SLOT = "Rien de porté à cet emplacement"
+  L.ADV_NO_USEFUL_STATS = "Aucune caractéristique utile pour votre spécialisation"
+  L.ADV_UPGRADE = "Amélioration : +%.0f %%"
+  L.ADV_NO_UPGRADE = "Pas une amélioration (%+.0f %%)"
+  L.ADV_USAGE = "Utilisation : /whorolled advice [lien d'objet] (maj-clic sur un objet)"
+  L.ADV_LOADING = "Objet pas encore chargé, réessayez dans une seconde."
+  L.SPEC_SET = "Spécialisation : %s"
+  L.SPEC_ARMS = "Armes"
+  L.SPEC_FURY = "Fureur"
+  L.SPEC_PROTECTION = "Protection"
+  L.SPEC_HOLY = "Sacré"
+  L.SPEC_RETRIBUTION = "Vindicte"
+  L.SPEC_BEAST_MASTERY = "Maîtrise des bêtes"
+  L.SPEC_MARKSMANSHIP = "Précision"
+  L.SPEC_SURVIVAL = "Survie"
+  L.SPEC_ASSASSINATION = "Assassinat"
+  L.SPEC_COMBAT = "Combat"
+  L.SPEC_SUBTLETY = "Finesse"
+  L.SPEC_DISCIPLINE = "Discipline"
+  L.SPEC_SHADOW = "Ombre"
+  L.SPEC_ELEMENTAL = "Élémentaire"
+  L.SPEC_ENHANCEMENT = "Amélioration"
+  L.SPEC_RESTORATION = "Restauration"
+  L.SPEC_ARCANE = "Arcanes"
+  L.SPEC_FIRE = "Feu"
+  L.SPEC_FROST = "Givre"
+  L.SPEC_AFFLICTION = "Affliction"
+  L.SPEC_DEMONOLOGY = "Démonologie"
+  L.SPEC_DESTRUCTION = "Destruction"
+  L.SPEC_BALANCE = "Équilibre"
+  L.SPEC_FERAL = "Combat farouche"
   L.TRANSMOG = "Transmo"
   L.PENDING = "En attente"
   L.WAITING_CHOICES = "En attente des choix..."
@@ -150,6 +248,8 @@ if GetLocale() == "frFR" then
     "/whorolled reset – rendre la position des jets de butin au jeu",
     "/whorolled test [1-10] – simuler des jets (un par défaut) pour vérifier l'affichage",
     "/whorolled attach – activer/désactiver la barre sous les jets de butin",
+    "/whorolled spec [n] – lister ou choisir la spécialisation de ce personnage (pour la recommandation)",
+    "/whorolled advice [objet] – expliquer la recommandation Besoin / Cupidité pour un objet",
     "/whorolled source auto|api|chat – origine des données de jets",
     "/whorolled status – informations de diagnostic",
     "/whorolled debug – activer/désactiver le débogage",
