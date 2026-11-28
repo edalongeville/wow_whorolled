@@ -18,7 +18,7 @@ The addon is still being tested.
 - The loot roll frames can be moved anywhere with `/whorolled move`, and stay there
 - `/whorolled test` plays a fake loot roll to check the display without a dungeon, `/whorolled test 5` five at once. The fake rolls are drawn like the game's own roll window (same size, the game's own art, stacked the same way), marked "Test", and are playable: four fake players choose, you click your choice, and the roll ends when everyone has chosen or the timer runs out (no choice = pass)
 
-- **Need / Greed recommendation** next to each loot roll, for your own character: Greed when your class can't use the item, it's lighter armour than yours, or it isn't gear (materials included); Need for an upgrade over what you wear (scored with rough per-spec stat values) or a recipe for one of your professions. Gear above your level is judged the same way (keeping gear for later is common practice), with the level it needs. Hover over it to see why. The spec is chosen per character in the options (*Recommandation* page) or with `/whorolled spec`, because Forever may not tell addons your talents.
+- **Need / Greed recommendation** next to each loot roll, for your own character: Greed when your class can't use the item, it's lighter armour than yours, or it isn't gear; Need for an upgrade over what you wear (scored with rough per-spec stat values) or a recipe or material for one of your professions. Gear above your level is judged the same way (keeping gear for later is common practice), with the level it needs. Hover over it to see why. The spec is chosen per character in the options (*Recommandation* page) or with `/whorolled spec`, because Forever may not tell addons your talents.
 
 ## Options
 

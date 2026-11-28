@@ -654,12 +654,13 @@ describe("recommendation", function()
     assert.are.equal("need", ns.Advise(item(7, 2, 20, "INVTYPE_FINGER", 4, 0, { ITEM_MOD_INTELLECT_SHORT = 3 })).choice)
   end)
 
-  it("needs a recipe for one of your professions, greeds the materials", function()
+  it("needs recipes and materials for your professions, greeds the others", function()
     assert.are.equal("need", ns.Advise(item(8, 2, 0, "", 9, 2)).choice) -- tailoring recipe
     assert.are.equal("greed", ns.Advise(item(9, 2, 0, "", 9, 1)).choice) -- leatherworking recipe
     local cloth = ns.Advise(item(10, 1, 0, "", 7, 5))
-    assert.are.equal("greed", cloth.choice)
+    assert.are.equal("need", cloth.choice) -- tailoring
     assert.matches("Couture", cloth.reason, 1, true)
+    assert.are.equal("greed", ns.Advise(item(12, 1, 0, "", 7, 9)).choice) -- herb, no alchemy
   end)
 
   it("uses the spec chosen for this character", function()

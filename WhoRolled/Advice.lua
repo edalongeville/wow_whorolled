@@ -12,9 +12,8 @@ local L = ns.L
 --     (keeping gear for later is common) and says from which level.
 --   * Gear: a score for the item (each stat times what your spec values it)
 --     against the score of what you wear in that slot. Better: Need.
---   * A recipe for one of your professions: Need.
---   * Anything else (materials included, with a note when one of your
---     professions uses them): Greed.
+--   * A recipe or a material for one of your professions: Need.
+--   * Anything else: Greed.
 --
 -- The stat values are rough levelling values written for this addon, not a
 -- simulation. /whorolled advice [item] prints the working in the chat.
@@ -312,7 +311,9 @@ function ns.Advise(link)
   if not slots then
     if facts.classID == CLASS_TRADEGOODS then
       for _, prof in ipairs(MATERIALS[facts.subclassID] or {}) do
-        if MyProfessions()[prof] then return greed(L.ADV_MATERIAL:format(ProfessionName(prof))) end
+        if MyProfessions()[prof] then
+          return { choice = "need", reason = L.ADV_MATERIAL:format(ProfessionName(prof)), lines = {} }
+        end
       end
     end
     return greed(L.ADV_NOT_GEAR)
