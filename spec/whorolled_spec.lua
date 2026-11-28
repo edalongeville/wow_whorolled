@@ -629,7 +629,20 @@ describe("recommendation", function()
   it("greeds armour and weapons the class can't use, and gear above its level", function()
     assert.matches("ne peut pas", ns.Advise(item(3, 2, 20, "INVTYPE_CHEST", 4, 3, { ITEM_MOD_INTELLECT_SHORT = 9 })).reason)
     assert.are.equal("greed", ns.Advise(item(4, 3, 20, "INVTYPE_2HWEAPON", 2, 8, { ITEM_MOD_INTELLECT_SHORT = 9 })).choice)
-    assert.matches("Niveau 40", ns.Advise(item(5, 2, 40, "INVTYPE_HEAD", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 9 })).reason)
+  end)
+
+  it("needs an upgrade above your level too, saying from which level", function()
+    local a = ns.Advise(item(5, 2, 40, "INVTYPE_HEAD", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 9 }))
+    assert.are.equal("need", a.choice)
+    assert.matches("niveau 40 requis", a.reason, 1, true)
+    assert.is_true(a.later)
+  end)
+
+  it("judges armour for later at the level it can be worn (mail at 40)", function()
+    env.UnitClass = function() return "Chasseur", "HUNTER" end
+    env.UnitLevel = function() return 38 end
+    worn[5] = item(1, 2, 30, "INVTYPE_CHEST", 4, 2, { ITEM_MOD_AGILITY_SHORT = 5 })
+    assert.are.equal("need", ns.Advise(item(11, 2, 40, "INVTYPE_CHEST", 4, 3, { ITEM_MOD_AGILITY_SHORT = 12 })).choice)
   end)
 
   it("greeds lighter armour than the class wears", function()

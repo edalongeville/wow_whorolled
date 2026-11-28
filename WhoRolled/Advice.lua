@@ -7,8 +7,9 @@ local L = ns.L
 -- professions, the gear you wear) and the spec you pick in the options, since
 -- Forever may not give addons your talents.
 --
---   * Can't use it (armour or weapon your class can't use, level too low,
---     a lighter armour type than yours): Greed.
+--   * Can't use it (armour or weapon your class can't use, a lighter armour
+--     type than yours): Greed. Gear above your level is judged like the rest
+--     (keeping gear for later is common) and says from which level.
 --   * Gear: a score for the item (each stat times what your spec values it)
 --     against the score of what you wear in that slot. Better: Need.
 --   * A recipe for one of your professions: Need.
@@ -318,9 +319,10 @@ function ns.Advise(link)
   end
   if facts.quality == 0 then return greed(L.ADV_POOR) end
 
-  local ok, why = CanUse(facts, class, level)
+  -- gear for later counts: it's judged as you'll be when you can wear it (mail at 40, say)
+  local later = facts.minLevel > level
+  local ok, why = CanUse(facts, class, math.max(level, facts.minLevel))
   if not ok then return greed(why) end
-  if facts.minLevel > level then return greed(L.ADV_LEVEL:format(facts.minLevel)) end
 
   local specIndex = ns.GetSpec()
   local weights = SPECS[class] and SPECS[class][specIndex] and SPECS[class][specIndex][2]
@@ -346,14 +348,17 @@ function ns.Advise(link)
     L.ADV_SCORE_NEW:format(new),
     L.ADV_SCORE_OLD:format(old, oldLink or L.ADV_EMPTY),
   }
+  if later then table.insert(lines, 1, L.ADV_LATER:format(facts.minLevel)) end
+  local function need(reason, gain)
+    if later then reason = reason .. " – " .. L.ADV_LEVEL:format(facts.minLevel) end
+    return { choice = "need", reason = reason, lines = lines, gain = gain, later = later }
+  end
   if not oldLink and old == 0 then
-    if new > 0 then return { choice = "need", reason = L.ADV_EMPTY_SLOT, lines = lines } end
+    if new > 0 then return need(L.ADV_EMPTY_SLOT) end
     return greed(L.ADV_NO_USEFUL_STATS, lines)
   end
   local gain = old > 0 and (new - old) / old * 100 or (new > 0 and 100 or 0)
-  if gain >= UPGRADE_MIN then
-    return { choice = "need", reason = L.ADV_UPGRADE:format(gain), lines = lines, gain = gain }
-  end
+  if gain >= UPGRADE_MIN then return need(L.ADV_UPGRADE:format(gain), gain) end
   return greed(L.ADV_NO_UPGRADE:format(gain), lines)
 end
 
