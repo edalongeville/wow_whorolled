@@ -458,6 +458,8 @@ SlashCmdList.WHOROLLED = function(msg)
     else
       Print(L.SOURCE:format(s.source, RC:UseAPI() and "api" or "chat"))
     end
+  elseif cmd == "windows" then
+    ns.DescribeWindows(Print)
   elseif cmd == "advice" then
     ns.PrintAdvice(rawArg)
   elseif cmd == "spec" then

@@ -699,3 +699,17 @@ describe("recommendation", function()
     assert.matches("Besoin", table.concat(H.printed, "\n"), 1, true)
   end)
 end)
+
+describe("windows diagnostic", function()
+  it("lists the roll windows it can see, including loose children of the container", function()
+    local ns, env = H.load()
+    local frame = env.CreateFrame("Frame")
+    frame.rollID = 3
+    env.GroupLootContainer.GetChildren = function() return frame end
+    env.SlashCmdList.WHOROLLED("windows")
+    local out = table.concat(H.printed, "\n")
+    assert.matches("1 roll window", out, 1, true)
+    assert.matches("rollID=3", out, 1, true)
+    assert.is_truthy(ns)
+  end)
+end)

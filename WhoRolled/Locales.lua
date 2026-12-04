@@ -129,6 +129,7 @@ L.HELP = {
   "/whorolled advice [item] – explain the Need / Greed recommendation for an item",
   "/whorolled source auto|api|chat – where roll data comes from",
   "/whorolled status – show diagnostic info",
+  "/whorolled windows – show what the addon sees of the game's roll windows",
   "/whorolled debug – toggle debug messages",
   "/whorolled clear – erase the history",
 }

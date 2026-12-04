@@ -331,7 +331,30 @@ local function RollWindows()
   if holder and type(holder.rollFrames) == "table" then
     for _, f in pairs(holder.rollFrames) do add(f) end
   end
+  -- whatever else hangs off the container and carries a roll
+  if holder and type(holder.GetChildren) == "function" then
+    for _, f in ipairs({ pcall(holder.GetChildren, holder) }) do
+      if type(f) == "table" and f.rollID then add(f) end
+    end
+  end
   return list
+end
+
+-- /whorolled windows: what the addon sees of the game's roll windows (for bug reports)
+function ns.DescribeWindows(print)
+  local holder = _G.GroupLootContainer
+  print(("GroupLootContainer: %s, rollFrames: %s, GroupLootContainer_Update: %s"):format(
+    holder and "yes" or "NO", holder and type(holder.rollFrames) or "-", type(_G.GroupLootContainer_Update)))
+  local list = RollWindows()
+  print(("%d roll window(s) found"):format(#list))
+  for i, f in ipairs(list) do
+    local okID, id = pcall(function() return f.rollID end)
+    print(("  #%d %s shown=%s rollID=%s bar=%s advice=%s"):format(i, tostring(f.GetName and f:GetName()),
+      tostring(f:IsShown()), tostring(okID and id), ns.bars[f] and "yes" or "no", ns.adviceTags[f] and "yes" or "no"))
+  end
+  local n = 0
+  for _ in pairs(RC.active) do n = n + 1 end
+  print(("active rolls known: %d, source: %s"):format(n, tostring(WhoRolledDB.settings.source)))
 end
 
 local containerHooked = false
