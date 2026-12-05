@@ -290,6 +290,41 @@ local function CanUse(facts, class, level)
   return true
 end
 
+-- The score of the item and of what it would replace, for one set of stat weights. The slot it
+-- replaces is the weaker of two (rings, trinkets, one-hand weapons when you can wield two), and
+-- both hands for a two-hand weapon.
+local function Compare(link, facts, slots, class, weights)
+  local candidates = slots
+  if facts.equipLoc == "INVTYPE_WEAPON" and not DUAL_WIELD[class] then candidates = { 16 } end
+  local ranged = slots[1] == RANGED_SLOT
+  local new = Score(ItemStats(link), weights, ranged)
+  local old, oldLink
+  for _, slot in ipairs(candidates) do
+    local s, l = EquippedScore(slot, weights)
+    if old == nil or s < old then old, oldLink = s, l end
+  end
+  if facts.equipLoc == "INVTYPE_2HWEAPON" then
+    old = old + (EquippedScore(17, weights))
+  end
+  return new, old, oldLink
+end
+
+-- An upgrade for another spec of your class: its name and the gain, or nil.
+local function OtherSpecUpgrade(link, facts, slots, class, specIndex)
+  local bestName, bestGain
+  for i, spec in ipairs(SPECS[class] or {}) do
+    if i ~= specIndex then
+      local new, old, oldLink = Compare(link, facts, slots, class, spec[2])
+      local gain
+      if oldLink or old > 0 then gain = old > 0 and (new - old) / old * 100 or (new > 0 and 100 or 0) end
+      if gain and gain >= UPGRADE_MIN and (not bestGain or gain > bestGain) then
+        bestName, bestGain = ns.SpecName(class, i), gain
+      end
+    end
+  end
+  return bestName, bestGain
+end
+
 -- What to pick on this item: { choice = "need" | "greed", reason = text, lines = { working } },
 -- or nil while the game hasn't loaded the item yet.
 function ns.Advise(link)
@@ -329,20 +364,7 @@ function ns.Advise(link)
   local weights = SPECS[class] and SPECS[class][specIndex] and SPECS[class][specIndex][2]
   if not weights then return greed(L.ADV_NOT_FOR_YOU) end
 
-  -- the slot it would replace: the weaker of two (rings, trinkets, one-hand weapons when
-  -- you can wield two), and both hands for a two-hand weapon
-  local candidates = slots
-  if facts.equipLoc == "INVTYPE_WEAPON" and not DUAL_WIELD[class] then candidates = { 16 } end
-  local ranged = slots[1] == RANGED_SLOT
-  local new = Score(ItemStats(link), weights, ranged)
-  local old, oldLink
-  for _, slot in ipairs(candidates) do
-    local s, l = EquippedScore(slot, weights)
-    if old == nil or s < old then old, oldLink = s, l end
-  end
-  if facts.equipLoc == "INVTYPE_2HWEAPON" then
-    old = old + (EquippedScore(17, weights))
-  end
+  local new, old, oldLink = Compare(link, facts, slots, class, weights)
 
   local lines = {
     L.ADV_SPEC:format(ns.SpecName(class, specIndex)),
@@ -354,13 +376,23 @@ function ns.Advise(link)
     if later then reason = reason .. " – " .. L.ADV_LEVEL:format(facts.minLevel) end
     return { choice = "need", reason = reason, lines = lines, gain = gain, later = later }
   end
+  -- not for this spec: but maybe for another one of your class (worth keeping, or a second spec)
+  local function notForYou(reason)
+    local a = greed(reason, lines)
+    local name, otherGain = OtherSpecUpgrade(link, facts, slots, class, specIndex)
+    if name then
+      a.other = { spec = name, gain = otherGain }
+      table.insert(lines, L.ADV_OTHER_SPEC:format(name, otherGain))
+    end
+    return a
+  end
   if not oldLink and old == 0 then
     if new > 0 then return need(L.ADV_EMPTY_SLOT) end
-    return greed(L.ADV_NO_USEFUL_STATS, lines)
+    return notForYou(L.ADV_NO_USEFUL_STATS)
   end
   local gain = old > 0 and (new - old) / old * 100 or (new > 0 and 100 or 0)
   if gain >= UPGRADE_MIN then return need(L.ADV_UPGRADE:format(gain), gain) end
-  return greed(L.ADV_NO_UPGRADE:format(gain), lines)
+  return notForYou(L.ADV_NO_UPGRADE:format(gain))
 end
 
 ---------------------------------------------------------------------------
@@ -369,7 +401,7 @@ end
 -- that lets the mouse through. The reason is in the tooltip of the bar under the window.
 ---------------------------------------------------------------------------
 local GLOW_TEXTURE = "Interface\\Buttons\\UI-ActionButton-Border"
-local COLORS = { need = { 0.2, 1, 0.2 }, greed = { 1, 0.82, 0 } }
+local COLORS = { need = { 0.2, 1, 0.2 }, greed = { 1, 0.82, 0 }, other = { 0.3, 0.7, 1 } }
 local glows = {}  -- [roll window] = glow frame
 ns.adviceTags = glows -- for the tests and /whorolled windows
 local RETRIES = 10
@@ -462,7 +494,7 @@ function ns.ShowAdvice(f, link, tries)
     return
   end
   g.advice = a
-  local color = COLORS[a.choice]
+  local color = COLORS[a.other and "other" or a.choice] -- blue: Greed, but an upgrade for another spec
   g.tex:SetVertexColor(color[1], color[2], color[3])
   g:ClearAllPoints()
   local button = FindButton(f, a.choice)
@@ -485,8 +517,8 @@ function ns.AddAdviceToTooltip(f)
   if not (g and g.advice and g:IsShown()) then return end
   local a = g.advice
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine(L.ADV_TITLE .. " : " .. (a.choice == "need" and L.NEED or L.GREED), COLORS[a.choice][1],
-    COLORS[a.choice][2], COLORS[a.choice][3])
+  local c = COLORS[a.other and "other" or a.choice]
+  GameTooltip:AddLine(L.ADV_TITLE .. " : " .. (a.choice == "need" and L.NEED or L.GREED), c[1], c[2], c[3])
   GameTooltip:AddLine(a.reason, 1, 1, 1, true)
   for _, line in ipairs(a.lines) do GameTooltip:AddLine(line, 0.7, 0.7, 0.7, true) end
   local _, picked = ns.GetSpec()

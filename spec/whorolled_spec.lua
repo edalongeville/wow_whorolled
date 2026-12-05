@@ -678,6 +678,23 @@ describe("recommendation", function()
     assert.are.equal(1, env.WhoRolledDB.specs["Panda-"] or env.WhoRolledDB.specs["Panda-" .. (env.GetRealmName and env.GetRealmName() or "")])
   end)
 
+  it("flags a Greed item that is an upgrade for another spec of the class", function()
+    env.UnitClass = function() return "Paladin", "PALADIN" end
+    worn[16] = item(1, 2, 18, "INVTYPE_WEAPON", 2, 4, { ITEM_MOD_STAMINA_SHORT = 4, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 15 })
+    local mace = item(2, 2, 28, "INVTYPE_WEAPON", 2, 4, { ITEM_MOD_STRENGTH_SHORT = 2, ITEM_MOD_AGILITY_SHORT = 2,
+      ITEM_MOD_STAMINA_SHORT = 4, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 17 })
+    env.SlashCmdList.WHOROLLED("spec 1") -- Holy: strength and weapon damage don't count
+    local a = ns.Advise(mace)
+    assert.are.equal("greed", a.choice)
+    assert.is_truthy(a.other) -- Protection or Retribution, whichever gains most
+    local win = env.CreateFrame("Frame")
+    win:SetSize(277, 67)
+    ns.ShowAdvice(win, mace)
+    assert.are.same({ 0.3, 0.7, 1 }, ns.adviceTags[win].tex._color)
+    env.SlashCmdList.WHOROLLED("spec 3") -- Retribution: a plain upgrade
+    assert.are.equal("need", ns.Advise(mace).choice)
+  end)
+
   it("glows on the recommended button of the test rolls, and not when turned off", function()
     env.C_Item.GetItemInfo = function()
       return "Pierre de foyer", "|cffffffff|Hitem:6948::::::::|h[Pierre de foyer]|h|r", 1, 1, 0, "", "", 1, "", 0, 0, 15, 0

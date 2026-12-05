@@ -47,6 +47,7 @@ M.FrameMethods = {
   SetHeight = function(self, h) self._height = h end,
   GetHeight = function(self) return self._height end,
   SetFrameLevel = function(self, l) self._level = l end,
+  SetVertexColor = function(self, r, g, b) self._color = { r, g, b } end,
   GetFrameLevel = function(self) return self._level or 1 end,
   SetSize = function(self, w, h) self._width, self._height = w, h end,
   CreateFontString = function() return newFrame() end,
