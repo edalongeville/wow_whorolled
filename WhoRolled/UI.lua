@@ -212,12 +212,8 @@ local function CreateBar()
   b.list = list
 
   b:SetScript("OnClick", function(self)
-    if self.list:IsShown() then
-      self.list:Hide()
-    else
-      FillList(self.list, self.drop)
-      self.list:Show()
-    end
+    self.listOpen = not self.listOpen
+    ns.ApplyList(self)
   end)
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -228,6 +224,16 @@ local function CreateBar()
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:Hide()
   return b
+end
+
+-- The detail list beside a bar: open or closed as the bar's listOpen says.
+function ns.ApplyList(bar)
+  if bar.listOpen and bar:IsShown() then
+    FillList(bar.list, bar.drop)
+    bar.list:Show()
+  else
+    bar.list:Hide()
+  end
 end
 
 local function HideBar(bar)
@@ -252,7 +258,7 @@ local function UpdateBar(bar)
   local d = bar.drop
   bar.text:SetText(BarText(d))
   bar:Show()
-  if bar.list:IsShown() then FillList(bar.list, d) end
+  ns.ApplyList(bar)
   if Finished(d) and not bar.finished then
     bar.finished = true
     ScheduleHide(bar, WhoRolledDB.settings.resultTime)
@@ -304,12 +310,21 @@ function ns.UpdateRollFrame(f, d)
     -- a new roll in this frame: start over
     bar.drop, bar.finished = d, nil
     bar.hideToken = (bar.hideToken or 0) + 1
+    bar.listOpen = WhoRolledDB.settings.listAlways
     bar.list:Hide()
   end
   if f:IsShown() then Attach(bar, f) end
   UpdateBar(bar)
 end
 ns.bars = bars -- for the tests
+
+-- The "always show the list" setting changed: open or close every list.
+function ns.ApplyListSetting(v)
+  for _, bar in pairs(bars) do
+    bar.listOpen = v
+    ns.ApplyList(bar)
+  end
+end
 
 function ns.HideAllBars()
   for _, bar in pairs(bars) do HideBar(bar) end

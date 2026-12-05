@@ -12,7 +12,7 @@ The addon is still being tested.
   3. the roll is decided: "Garzak gagne 87" with the winning choice's icon (or "Tout le monde a passé")
   4. the bar goes away a few seconds later ("Show the result for" in the options, 10 s by default)
 
-  The bar stays in place when the game closes its roll frame (when you have chosen, or when the roll ends). Click it, at any time, to see who chose what, with the rolls and class colours
+  The bar stays in place when the game closes its roll frame (when you have chosen, or when the roll ends). A list beside it shows who chose what, with the rolls and class colours: always open by default (click the bar to hide it, or turn "always show" off in the options to have it closed until you click)
 - A history window (`/whorolled history`): one line per item with its winner and boss, then the choices grouped by type. Hover an item for its tooltip, shift-click to link it in chat. Movable, resizable, closes with Escape; keeps the last 200 items
 - Roll data comes from the client's loot history (`C_LootHistory`). If that turns out to be empty, `/whorolled source chat` reads the loot chat messages instead, matched against the client's own localized strings (works on French and English clients)
 - The loot roll frames sit 300 px above the bottom of the screen by default (the game's own spot is on top of the action bars, which would hide the bar under them). They can be moved anywhere with `/whorolled move`, and stay there

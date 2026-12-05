@@ -8,6 +8,7 @@ local DEFAULTS = {
   maxHistory = 200,
   debug = false,
   attach = true,
+  listAlways = true,
   resultTime = 10, -- seconds the bar shows the result
   source = "auto", -- "auto" | "api" | "chat"
   advice = true,
@@ -380,6 +381,11 @@ RC:RegisterEvent("PLAYER_LOGIN")
 function ns.SetDebug(v)
   WhoRolledDB.settings.debug = v and true or false
   Print(L.DEBUG:format(v and L.ON or L.OFF))
+end
+
+function ns.SetListAlways(v)
+  WhoRolledDB.settings.listAlways = v and true or false
+  if ns.ApplyListSetting then ns.ApplyListSetting(WhoRolledDB.settings.listAlways) end
 end
 
 function ns.SetAttach(v)
