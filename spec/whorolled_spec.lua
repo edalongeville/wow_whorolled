@@ -271,10 +271,13 @@ describe("moving the roll frames", function()
     a._scripts.OnDragStop(a)
   end
 
-  it("leaves the game's position alone until moved", function()
+  it("puts the roll windows well above the action bars until moved", function()
     ns.RefreshRollFrames()
-    assert.is_false(env.GroupLootContainer._points)
-    assert.is_nil(env.WhoRolledDB.settings.rollPos)
+    local _, rel = env.GroupLootContainer:GetPoint(1)
+    assert.are.equal(env.WhoRolledRollAnchor, rel)
+    local _, _, _, _, y = env.WhoRolledRollAnchor:GetPoint(1)
+    assert.are.equal(300, y)
+    assert.is_nil(env.WhoRolledDB.settings.rollPos) -- the default is not saved as a choice
   end)
 
   it("saves the dragged position and pins the container to the anchor", function()

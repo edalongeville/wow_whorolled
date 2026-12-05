@@ -404,6 +404,12 @@ end
 ---------------------------------------------------------------------------
 local anchor
 local pinning = false
+-- Where the roll windows go until you move them: well above the action bars, with room for
+-- the bar under each one. (The game's own spot is low, on top of the bars.)
+local DEFAULT_POS = { "BOTTOM", "BOTTOM", 0, 300 }
+local function RollPos()
+  return WhoRolledDB.settings.rollPos or DEFAULT_POS
+end
 
 local function RollRoot()
   return _G.GroupLootContainer or _G.GroupLootFrame1
@@ -439,12 +445,8 @@ end
 local function PlaceAnchor()
   if not anchor then CreateAnchor() end
   anchor:ClearAllPoints()
-  local pos = WhoRolledDB.settings.rollPos
-  if pos then
-    anchor:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-  else
-    anchor:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 200)
-  end
+  local pos = RollPos()
+  anchor:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 end
 
 local function Pin(frame)
@@ -457,14 +459,13 @@ end
 
 local hookedRoot
 function ns.ApplyRollPosition()
-  if not WhoRolledDB.settings.rollPos then return end
   PlaceAnchor()
   local root = RollRoot()
   if not root then return end
   if hookedRoot ~= root and hooksecurefunc then
     -- the game re-positions the container; put it back on our anchor each time
     hooksecurefunc(root, "SetPoint", function(frame)
-      if WhoRolledDB.settings.rollPos and not pinning then Pin(frame) end
+      if not pinning then Pin(frame) end
     end)
     hookedRoot = root
   end
