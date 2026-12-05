@@ -198,6 +198,10 @@ local function CreateBar()
   b.text:SetJustifyH("CENTER")
   if b.text.SetWordWrap then b.text:SetWordWrap(false) end
 
+  -- above the action bars and the like: a roll window at the bottom of the screen sits on them
+  b:SetFrameStrata("DIALOG")
+  b:SetFrameLevel(50)
+
   local list = CreateFrame("Frame", nil, b, BACKDROP_TEMPLATE)
   list:SetWidth(LIST_W)
   list:SetPoint("BOTTOMLEFT", b, "BOTTOMRIGHT", 2, 0)
