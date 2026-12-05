@@ -625,7 +625,7 @@ end
 ---------------------------------------------------------------------------
 ns.MAX_TEST_ROLLS = 10
 -- { item ID, name used when the client has not cached the item yet, quality colour }
--- /whorolled test 5: one item of each quality, then a crafting material picked at random.
+-- Test rolls: gear of each quality and crafting materials, picked at random (PickTestItems).
 -- { itemID, name until the game has the item, quality }
 local TEST_ITEMS = {
   { 6948, L.ITEM_HEARTHSTONE, 1 },   -- common
@@ -652,10 +652,20 @@ local function QualityColor(q)
   return t[1], t[2], t[3]
 end
 
--- The i-th item of a test run: the four qualities, then a crafting material, and again.
-local function TestItem(i)
-  local k = (i - 1) % (#TEST_ITEMS + 1) + 1
-  return TEST_ITEMS[k] or CRAFT_ITEMS[math.random(#CRAFT_ITEMS)]
+-- The items of a test run: picked at random from all of them, none twice until they have all
+-- been used (a run of more than the pool starts over with a new shuffle).
+local function PickTestItems(count)
+  local pool = {}
+  for _, item in ipairs(TEST_ITEMS) do pool[#pool + 1] = item end
+  for _, item in ipairs(CRAFT_ITEMS) do pool[#pool + 1] = item end
+  local picks, bag = {}, {}
+  while #picks < count do
+    if #bag == 0 then
+      for k, item in ipairs(pool) do bag[k] = item end
+    end
+    picks[#picks + 1] = table.remove(bag, math.random(#bag))
+  end
+  return picks
 end
 
 local TEST_DURATION = 15 -- seconds to choose, like a real roll's timer
@@ -955,19 +965,15 @@ function ns.RunTest(count)
   restacking = false
 
   local me, myClass = UnitName("player"), select(2, UnitClass("player"))
+  local picks = PickTestItems(count)
 
   -- stack the fake rolls upwards from where real rolls appear
-  local base, baseY
-  if WhoRolledDB.settings.rollPos then
-    PlaceAnchor()
-    base, baseY = anchor, 0
-  else
-    base, baseY = UIParent, 200
-  end
+  PlaceAnchor()
+  local base, baseY = anchor, 0
 
   for i = 1, count do
     local f = GetTestFrame(i)
-    local item = TestItem(i)
+    local item = picks[i]
     local link = TestItemLink(item)
     -- stacked like the game's: one slot of SLOT_H each, room for the bar in between
     f.base, f.baseY, f.slot = base, baseY, i

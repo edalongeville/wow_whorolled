@@ -232,7 +232,7 @@ describe("history and commands", function()
   it("runs the test roll when GetItemInfo errors (Forever client)", function()
     env.GetItemInfo = function() error("attempt to call a nil value") end
     assert.has_no.errors(function() env.SlashCmdList.WHOROLLED("test") end)
-    assert.matches("item:6948", env.WhoRolledDB.history[1].link, 1, true)
+    assert.matches("|Hitem:%d+:", env.WhoRolledDB.history[1].link)
   end)
 
   it("uses C_Item.GetItemInfo when present", function()
@@ -433,15 +433,26 @@ describe("test roll window", function()
     assert.are.equal(y3, select(5, f[5]:GetPoint(1)))
   end)
 
-  it("test 5 shows a common, uncommon, rare and epic item, then a crafting material", function()
+  it("test 5 picks five different items at random, a different set each time", function()
     local ns, env = H.load()
-    env.SlashCmdList.WHOROLLED("test 5")
-    local ids = {}
-    for i = 1, 5 do ids[i] = tonumber(ns.testFrames[i].link:match("item:(%d+)")) end
-    assert.are.same({ 6948, 1121, 6504, 18832 }, { ids[1], ids[2], ids[3], ids[4] })
-    local crafts = { [2770] = true, [2589] = true, [4306] = true, [4338] = true, [765] = true, [2447] = true }
-    assert.is_true(crafts[ids[5]])
-    assert.matches("^|cffa3", ns.testFrames[4].link) -- epic purple when the game has no item info
+    local seen = {}
+    for _ = 1, 12 do
+      env.SlashCmdList.WHOROLLED("test 5")
+      local ids, distinct = {}, 0
+      for i = 1, 5 do
+        local id = ns.testFrames[i].link:match("item:(%d+)")
+        if not ids[id] then distinct = distinct + 1 end
+        ids[id] = true
+      end
+      assert.are.equal(5, distinct)
+      local key = {}
+      for id in pairs(ids) do key[#key + 1] = id end
+      table.sort(key)
+      seen[table.concat(key, ",")] = true
+    end
+    local n = 0
+    for _ in pairs(seen) do n = n + 1 end
+    assert.is_true(n > 1)
   end)
 
   it("is drawn at the game's roll window size, with playable Need / Greed / Pass buttons", function()
