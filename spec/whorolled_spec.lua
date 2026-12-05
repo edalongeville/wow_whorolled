@@ -596,6 +596,7 @@ describe("recommendation", function()
   -- items: link -> { info (as C_Item.GetItemInfo returns it), stats }
   local ITEMS
   local worn
+  local ITEMS_ROBE
   local function item(id, quality, minLevel, equipLoc, classID, subclassID, stats)
     local link = ("|cff1eff00|Hitem:%d::::::::|h[Item %d]|h|r"):format(id, id)
     ITEMS[link] = { { "Item " .. id, link, quality, 20, minLevel, "", "", 1, equipLoc, 0, 0, classID, subclassID }, stats or {} }
@@ -677,18 +678,37 @@ describe("recommendation", function()
     assert.are.equal(1, env.WhoRolledDB.specs["Panda-"] or env.WhoRolledDB.specs["Panda-" .. (env.GetRealmName and env.GetRealmName() or "")])
   end)
 
-  it("shows a label next to the test rolls, and none when turned off", function()
+  it("glows on the recommended button of the test rolls, and not when turned off", function()
     env.C_Item.GetItemInfo = function()
       return "Pierre de foyer", "|cffffffff|Hitem:6948::::::::|h[Pierre de foyer]|h|r", 1, 1, 0, "", "", 1, "", 0, 0, 15, 0
     end
     env.SlashCmdList.WHOROLLED("test")
     local f = ns.testFrames[1]
-    local tag = ns.adviceTags[f]
-    assert.is_truthy(tag)
-    assert.is_true(tag:IsShown())
+    local glow = ns.adviceTags[f]
+    assert.is_truthy(glow)
+    assert.is_true(glow:IsShown())
+    assert.are.equal("greed", glow.advice.choice) -- a hearthstone is not gear
+    local _, rel = glow:GetPoint(1)
+    assert.are.equal(f.buttons[2], rel) -- the Greed button
     env.WhoRolledDB.settings.advice = false
     ns.RefreshAdvice()
-    assert.is_false(tag:IsShown())
+    assert.is_false(glow:IsShown())
+  end)
+
+  it("finds the Need and Greed buttons of a window by name, else estimates their place", function()
+    local win = env.CreateFrame("Frame")
+    win:SetSize(277, 67)
+    local need = env.CreateFrame("Button")
+    win.NeedButton = need
+    ITEMS_ROBE = item(2, 2, 25, "INVTYPE_ROBE", 4, 1, { ITEM_MOD_INTELLECT_SHORT = 8 })
+    ns.ShowAdvice(win, ITEMS_ROBE)
+    local _, rel = ns.adviceTags[win]:GetPoint(1)
+    assert.are.equal(need, rel)
+    local bare = env.CreateFrame("Frame")
+    bare:SetSize(277, 67)
+    ns.ShowAdvice(bare, ITEMS_ROBE)
+    local _, rel2 = ns.adviceTags[bare]:GetPoint(1)
+    assert.are.equal(bare, rel2)
   end)
 
   it("has an options page with the class's specs", function()

@@ -222,6 +222,7 @@ local function CreateBar()
   b:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText(L.BAR_TOOLTIP)
+    if self.rollFrame and ns.AddAdviceToTooltip then ns.AddAdviceToTooltip(self.rollFrame) end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -296,6 +297,7 @@ function ns.UpdateRollFrame(f, d)
   end
   if not bar then
     bar = CreateBar()
+    bar.rollFrame = f
     bars[f] = bar
   end
   if bar.drop ~= d or not bar:IsShown() then
