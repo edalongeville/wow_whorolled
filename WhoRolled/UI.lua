@@ -199,7 +199,7 @@ local function CreateBar()
   if b.text.SetWordWrap then b.text:SetWordWrap(false) end
 
   -- above the action bars and the like: a roll window at the bottom of the screen sits on them
-  b:SetFrameStrata("DIALOG")
+  b:SetFrameStrata("FULLSCREEN_DIALOG")
   b:SetFrameLevel(50)
 
   local list = CreateFrame("Frame", nil, b, BACKDROP_TEMPLATE)
@@ -355,6 +355,15 @@ function ns.DescribeWindows(print)
     local okID, id = pcall(function() return f.rollID end)
     print(("  #%d %s shown=%s rollID=%s bar=%s advice=%s"):format(i, tostring(f.GetName and f:GetName()),
       tostring(f:IsShown()), tostring(okID and id), ns.bars[f] and "yes" or "no", ns.adviceTags[f] and "yes" or "no"))
+  end
+  for i, f in ipairs(list) do
+    local bar = ns.bars[f]
+    if bar then
+      print(("  bar #%d: shown=%s strata=%s level=%s alpha=%s left=%s bottom=%s width=%s text=%s"):format(i,
+        tostring(bar:IsShown()), tostring(bar:GetFrameStrata()), tostring(bar:GetFrameLevel()),
+        tostring(bar:GetAlpha()), tostring(bar:GetLeft()), tostring(bar:GetBottom()), tostring(bar:GetWidth()),
+        tostring(bar.text:GetText())))
+    end
   end
   local n = 0
   for _ in pairs(RC.active) do n = n + 1 end
