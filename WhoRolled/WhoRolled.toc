@@ -2,9 +2,10 @@
 ## Title: WhoRolled
 ## Notes: Shows who chose Need, Greed or Pass on each loot roll, with a roll history. /whorolled
 ## Notes-frFR: Affiche qui a choisi Besoin, Cupidité ou Passer sur chaque jet de butin, avec un historique. /whorolled
-## Version: 0.16.0
+## Version: 0.16.1
 ## Author: Garzak
 ## X-License: MIT
+## X-Curse-Project-ID: 1858336
 ## IconTexture: Interface\Buttons\UI-GroupLoot-Dice-Up
 ## AddonCompartmentFunc: WhoRolled_OnAddonCompartmentClick
 ## SavedVariables: WhoRolledDB

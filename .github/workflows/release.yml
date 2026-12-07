@@ -1,7 +1,7 @@
 name: Release
 
-# Two ways to release, both ending in the same packaging step (BigWigs packager: GitHub release
-# with the addon zip):
+# Two ways to release, both ending in the same packaging step (BigWigs packager: CurseForge
+# upload + GitHub release):
 #
 #  1. Button: Actions -> Release -> Run workflow (from main). The version to release is the
 #     `## Version` already committed in WhoRolled/WhoRolled.toc (every change to the addon
@@ -11,10 +11,10 @@ name: Release
 #     and the tests and stops there (nothing is tagged or uploaded).
 #  2. Tag: push a tag `v<version>` that matches `## Version` in the .toc.
 #
-# No CurseForge upload yet (no project page). To add it later: create the CurseForge project,
-# add `## X-Curse-Project-ID: <id>` to WhoRolled/WhoRolled.toc, add the CF_API_TOKEN secret
-# (Settings -> Secrets and variables -> Actions; https://www.curseforge.com/account/api-tokens)
-# and pass it to the packager step below (CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}).
+# Secrets (Settings -> Secrets and variables -> Actions):
+#   CF_API_TOKEN CurseForge API token (https://www.curseforge.com/account/api-tokens)
+# And in WhoRolled/WhoRolled.toc:
+#   ## X-Curse-Project-ID: 1858336
 #
 # The button pushes only a tag (no commit), with the workflow's own token. Pushes made with that
 # token do not start other workflows, so the tag it creates does not start this one a second time.
@@ -105,3 +105,4 @@ jobs:
         uses: BigWigsMods/packager@v2
         env:
           GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
