@@ -64,7 +64,7 @@ tools/check.sh
 
 Bump `## Version` in `WhoRolled/WhoRolled.toc` with every change to the addon (patch for fixes, minor for features); the CI fails a pull request that changes `WhoRolled/` without a bump.
 
-To release, run **Actions -> Release -> Run workflow** on main: it releases the `## Version` already committed in the `.toc` (nothing to choose), fails if that version has already been released, and publishes the zip as a GitHub release. "Dry run" only checks and tests. There is no CurseForge upload yet; `.github/workflows/release.yml` says how to add it.
+To release, run **Actions -> Release -> Run workflow** on main: it releases the `## Version` already committed in the `.toc` (nothing to choose), fails if that version has already been released, and publishes the zip to CurseForge (project 1858336) and as a GitHub release. "Dry run" only checks and tests. The upload needs the `CF_API_TOKEN` repository secret.
 
 ## Disclaimer
 
