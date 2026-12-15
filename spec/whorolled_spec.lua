@@ -877,7 +877,7 @@ describe("list of recent rolls", function()
     assert.matches("5 en attente", result, 1, true)
   end)
 
-  it("puts the newest roll next to the button: on top when it opens down, at the bottom when up", function()
+  it("puts the newest roll on top, whichever way the list opens", function()
     for i = 1, 3 do ns.RC:NewDrop("k" .. i, LINK) end
     local h = env.WhoRolledDB.history
     at(1500, 900) -- top right
@@ -887,7 +887,7 @@ describe("list of recent rolls", function()
     at(100, 100) -- bottom left
     ns.FeedRefresh()
     assert.are.same({ "up", "right" }, { ns.FeedDirections() })
-    assert.are.equal(h[3], ns.feedList().shownDrops[3])
+    assert.are.equal(h[3], ns.feedList().shownDrops[1])
     local point, rel, relPoint = ns.feedList():GetPoint(1)
     assert.are.same({ "BOTTOMLEFT", btn(), "TOPLEFT" }, { point, rel, relPoint })
   end)
@@ -1033,11 +1033,17 @@ describe("list of recent rolls: layout", function()
     assert.are.equal(5, #l.shownDrops)
     local h = l:GetHeight()
     assert.is_true(l.scroll:IsShown())
-    for _ = 1, 3 do l._scripts.OnMouseWheel(l, 1) end -- opens up: the wheel up goes to older rolls
+    local hist = env.WhoRolledDB.history
+    for _ = 1, 3 do l._scripts.OnMouseWheel(l, -1) end -- wheel down: older rolls, even opening up
     assert.are.equal(h, l:GetHeight())
-    assert.are.equal(env.WhoRolledDB.history[12 - 3], l.shownDrops[5]) -- 3 newer ones scrolled past
-    l.scroll:SetValue(0) -- top of the bar: the oldest
-    assert.are.equal(env.WhoRolledDB.history[1], l.shownDrops[1])
+    assert.are.equal(hist[12 - 3], l.shownDrops[1]) -- 3 newer ones scrolled past
+    l._scripts.OnMouseWheel(l, 1)
+    assert.are.equal(hist[12 - 2], l.shownDrops[1])
+    l.scroll:SetValue(7) -- bottom of the bar: the oldest
+    assert.are.equal(hist[5], l.shownDrops[1])
+    assert.are.equal(hist[1], l.shownDrops[5])
+    l.scroll:SetValue(0) -- top: the newest
+    assert.are.equal(hist[12], l.shownDrops[1])
     assert.are.equal(h, l:GetHeight())
   end)
 

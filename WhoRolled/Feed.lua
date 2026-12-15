@@ -5,7 +5,7 @@ local L = ns.L
 -- List of recent rolls, like a notification area.
 --
 -- A round button anywhere on screen (shift + left drag moves it). A click opens or closes a list
--- of the last rolls, newest nearest the button: one box per item with its winner and, one line
+-- of the last rolls, newest on top (scroll down for older ones): one box per item with its winner and, one line
 -- per choice (the game's Need / Greed / Pass icons), who chose it and their roll.
 -- The red badge on the button counts the results that came in since the list was last opened.
 -- When a roll is still going on and you have already chosen (or its window is gone), a watch
@@ -291,13 +291,10 @@ end
 
 local function MaxOffset(total, n) return math.max(0, total - n) end
 
--- The scroll bar runs from the oldest roll (top) to the newest when the list opens up, the other
--- way when it opens down: the end next to the button is always the newest.
+-- The scroll bar: newest at the top, older rolls further down.
 local function ScrollTo(value)
-  local v, _, n = Layout(Visible())
-  local max = MaxOffset(#FeedDrops(), n)
-  value = math.floor(value + 0.5)
-  offset = (v == "up") and (max - value) or value
+  local _, _, n = Layout(Visible())
+  offset = math.min(math.floor(value + 0.5), MaxOffset(#FeedDrops(), n))
   Render()
 end
 
@@ -343,11 +340,10 @@ local function CreateList()
   list.empty:SetText(L.FEED_EMPTY)
   list.scroll = CreateScrollBar()
 
-  -- the wheel goes through older rolls, away from the button
+  -- wheel down: older rolls
   list:EnableMouseWheel(true)
   list:SetScript("OnMouseWheel", function(_, delta)
-    local v = Layout(Visible())
-    offset = offset + ((v == "down") and -delta or delta)
+    offset = offset - delta
     Render()
   end)
   list:Hide()
@@ -381,10 +377,7 @@ Render = function()
   end
 
   local y = -PAD - HEADER_H
-  local first, last, step = 1, #shown, 1
-  if v == "up" then first, last, step = #shown, 1, -1 end -- newest at the bottom, next to the button
-  for k = first, last, step do
-    local e = shown[k]
+  for _, e in ipairs(shown) do -- newest on top
     e:ClearAllPoints()
     e:SetPoint("TOPLEFT", list, "TOPLEFT", PAD, y)
     e:Show()
@@ -403,7 +396,7 @@ Render = function()
   if max > 0 then
     sb.updating = true
     sb:SetMinMaxValues(0, max)
-    sb:SetValue(v == "up" and (max - offset) or offset)
+    sb:SetValue(offset)
     sb.updating = false
     sb:Show()
   else
@@ -411,7 +404,7 @@ Render = function()
   end
 
   list.shownDrops = {} -- for the tests, top to bottom
-  for k = first, last, step do list.shownDrops[#list.shownDrops + 1] = shown[k].drop end
+  for _, e in ipairs(shown) do list.shownDrops[#list.shownDrops + 1] = e.drop end
 end
 
 ---------------------------------------------------------------------------
