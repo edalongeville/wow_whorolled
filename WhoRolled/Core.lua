@@ -9,7 +9,6 @@ local DEFAULTS = {
   debug = false,
   attach = true,
   listAlways = true,
-  resultTime = 10, -- seconds the bar shows the result
   source = "auto", -- "auto" | "api" | "chat"
   advice = true,
   -- list of recent rolls (Feed.lua)
@@ -317,6 +316,7 @@ local function OnEvent(self, event, ...)
     for k, v in pairs(DEFAULTS) do
       if WhoRolledDB.settings[k] == nil then WhoRolledDB.settings[k] = v end
     end
+    WhoRolledDB.settings.resultTime = nil -- an old setting (the bar now leaves with the roll window)
     for _, d in ipairs(WhoRolledDB.history) do
       d.rollID = nil -- roll IDs don't survive a reload
       self.index[d.key] = d
@@ -403,9 +403,6 @@ function ns.SetAttach(v)
   ns.RefreshRollFrames()
 end
 
-function ns.SetResultTime(n)
-  WhoRolledDB.settings.resultTime = n
-end
 
 function ns.SetSource(v)
   WhoRolledDB.settings.source = v

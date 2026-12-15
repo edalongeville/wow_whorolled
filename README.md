@@ -10,7 +10,7 @@ The addon is still being tested.
   1. the roll appears: "5 joueurs choisissent"
   2. players choose: the Need / Greed / Pass icons with the number of players for each
   3. the roll is decided: "Garzak gagne 87" with the winning choice's icon (or "Tout le monde a passé")
-  4. the bar goes away a few seconds later ("Show the result for" in the options, 10 s by default)
+  4. the bar goes away with the game's roll frame (10 s after the result if the frame stays up)
 
   A list beside it shows who chose what, with the rolls and class colours: always open by default (click the bar to hide it, or turn "always show" off in the options to have it closed until you click). The bar leaves with the game's roll frame: the roll goes on in the list of recent rolls below
 - **List of recent rolls**, like a notification area: a round button, by default right of the loot roll windows (it follows them when they are moved). Click it to open or close the list, shift + left drag to move it.

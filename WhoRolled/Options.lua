@@ -125,7 +125,6 @@ local function Build()
   Checkbox(L.OPT_ATTACH, function(s) return s.attach end, ns.SetAttach)
   Checkbox(L.OPT_LIST_ALWAYS, function(s) return s.listAlways end, ns.SetListAlways)
   y = y - 6
-  Slider(L.OPT_RESULT_TIME, 1, 60, 1, "resultTime", ns.SetResultTime, " s")
   local moveButton
   moveButton = Button(L.OPT_MOVE, 16, 200, function()
     if ns.IsMoving() then

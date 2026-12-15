@@ -389,17 +389,18 @@ describe("options panel", function()
   it("trims the history from the slider", function()
     for i = 1, 120 do ns.RC:NewDrop("k" .. i, LINK) end
     ns.OpenOptions()
-    local slider = H.widgets("OptionsSliderTemplate")[2] -- 1: result time, 2: history
+    local slider = H.widgets("OptionsSliderTemplate")[1] -- the history
     slider:SetValue(52) -- snapped to 50
     assert.are.equal(50, env.WhoRolledDB.settings.maxHistory)
     assert.are.equal(50, #env.WhoRolledDB.history)
   end)
 
-  it("sets how long the result stays", function()
+  it("no longer has a setting for how long the result stays", function()
     ns.OpenOptions()
-    local slider = H.widgets("OptionsSliderTemplate")[1]
-    slider:SetValue(25.4)
-    assert.are.equal(25, env.WhoRolledDB.settings.resultTime)
+    for _, slider in ipairs(H.widgets("OptionsSliderTemplate")) do
+      slider:SetValue(25)
+    end
+    assert.is_nil(env.WhoRolledDB.settings.resultTime)
   end)
 
   it("move button unlocks then locks the anchor", function()
@@ -561,8 +562,7 @@ describe("bar under each roll", function()
     assert.is_false(bar():IsShown())
   end)
 
-  it("goes away after the result time when the roll frame stays up", function()
-    env.WhoRolledDB.settings.resultTime = 7
+  it("goes away 10 s after the result when the roll frame stays up", function()
     env.SlashCmdList.WHOROLLED("test")
     local f = ns.testFrames[1]
     H.runTimers()
@@ -571,7 +571,7 @@ describe("bar under each roll", function()
     ns.TestTimeout(f) -- decided now, the frame still up
     local delays = {}
     for _, t in ipairs(H.timers) do delays[t[1]] = true end
-    assert.is_true(delays[7])
+    assert.is_true(delays[10])
     assert.is_true(bar():IsShown())
     H.runTimers()
     assert.is_false(bar():IsShown())

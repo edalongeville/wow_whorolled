@@ -66,7 +66,7 @@ ns.ApplyBackdrop, ns.BACKDROP_TEMPLATE = ApplyBackdrop, BACKDROP_TEMPLATE
 --  1. the roll appears:      "5 joueurs choisissent"
 --  2. players choose:        <need> 2  <greed> 1  <pass> 1
 --  3. the roll is decided:   "Garzak gagne 87 <need>" (or "tout le monde a passé")
---  4. it goes away a few seconds later (option "resultTime").
+--  4. it goes away with the roll frame (or RESULT_TIME seconds later if the frame stays up).
 -- The bar leaves with the roll frame when the game hides it (you chose, or the roll ended): the
 -- roll goes on in the list of recent rolls (Feed.lua).
 -- A click on the bar shows, to its right, who chose what.
@@ -76,6 +76,7 @@ local PAD = 6
 local LIST_W = 176
 local MAX_ROWS = 25     -- detail list: past that, the rest is summed up as "+N"
 local BAR_H = 20
+local RESULT_TIME = 10  -- a decided roll whose frame stays up: the bar goes away after this
 local bars = {}         -- [rollFrame] = bar, reused for each roll the frame shows
 local hooked = {}       -- [rollFrame] = true
 
@@ -265,7 +266,7 @@ local function UpdateBar(bar)
   ns.ApplyList(bar)
   if Finished(d) and not bar.finished then
     bar.finished = true
-    ScheduleHide(bar, WhoRolledDB.settings.resultTime)
+    ScheduleHide(bar, RESULT_TIME)
   end
 end
 
@@ -932,8 +933,7 @@ local function Resolve(f)
   end
   ns.OnDropChanged(d)
   -- leaves with its bar, so the slot frees up all at once
-  local linger = WhoRolledDB.settings.attach and WhoRolledDB.settings.resultTime or TEST_LINGER
-  C_Timer.After(linger, function()
+  C_Timer.After(TEST_LINGER, function()
     if f.drop == d then f:Hide() end
   end)
 end
