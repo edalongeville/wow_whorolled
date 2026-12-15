@@ -10,7 +10,8 @@ local L = ns.L
 -- The red badge on the button counts the results that came in since the list was last opened.
 -- When a roll is still going on and you have already chosen (or its window is gone), a watch
 -- shows on the button, and hovering the button shows that roll. Otherwise hovering does nothing.
--- Every box has the same height (Need, Greed and Pass lines always shown), so the list keeps its
+-- One line per player in each box: the icon of their choice, their name, their roll. Every box
+-- has as many lines as the biggest group in the list (10 at most, then "+N"), so the list keeps its
 -- size while scrolling; a scroll bar on the right goes through the older rolls.
 -- The list opens up or down (where there is room) and left or right, depending on where the button
 -- is (or as set in the options). By default the button sits right of the loot roll windows.
@@ -25,8 +26,8 @@ local ENTRY_PAD = 6
 local ICON = 28
 local GAP = 4
 local LINE_H = 14
-local LINES = 3 -- Need, Greed, Pass
-local ENTRY_H = 2 * ENTRY_PAD + ICON + 4 + LINES * LINE_H
+local MAX_ROWS = 10 -- player lines in a box; past that, the last one says "+N"
+local ROLL_W = 28   -- the roll, right-aligned on each player line
 local HEADER_H = 26
 local FOOTER_H = 16
 local GROUP_W = ENTRY_W - 2 * ENTRY_PAD
@@ -104,38 +105,42 @@ local function ResultText(d)
   return "|cff888888" .. L.FEED_NO_RESULT .. "|r"
 end
 
-local function Names(group)
-  return group and table.concat(group, ", ") or "|cff666666—|r"
+local PENDING_ICON = "|T" .. WATCH .. ":14:14|t"
+local function ChoiceMark(s)
+  if s == "pending" then return PENDING_ICON end
+  return ns.STATE_ICON[s] or (ns.STATE_COLOR[s] .. ns.STATE_LABEL[s] .. "|r")
 end
 
--- { result, { Need line, Greed line, Pass line } }: the three lines are always there (a dash when
--- nobody chose it), so every box has the same height. Transmog, rare, joins the Greed line; who is
--- still choosing is counted on the result line.
+-- { result, { { player line, roll }, ... } }: one line per player, winner first, then by choice
+-- (Need, Transmog, Greed, Pass, still choosing) and roll.
 local function FeedLines(d)
-  local groups = {}
+  local rows = {}
   for _, r in ipairs(ns.SortedRolls(d)) do
     local s = r.state or "pending"
-    groups[s] = groups[s] or {}
-    local g = groups[s]
-    g[#g + 1] = ns.Colored(r.name, r.class) .. (r.roll and (" |cffffffff" .. r.roll .. "|r") or "")
+    local text = ChoiceMark(s) .. " " .. ns.Colored(r.name, r.class)
+    if s == "pending" then text = text .. " |cff888888…|r" end
+    rows[#rows + 1] = { text, r.roll and tostring(r.roll) or "" }
   end
-  local greed = ns.STATE_ICON.greed .. " " .. Names(groups.greed)
-  if groups.transmog then
-    greed = greed .. "  " .. ns.STATE_COLOR.transmog .. ns.STATE_LABEL.transmog .. " :|r " .. Names(groups.transmog)
-  end
-  return ResultText(d), {
-    ns.STATE_ICON.need .. " " .. Names(groups.need),
-    greed,
-    ns.STATE_ICON.pass .. " " .. Names(groups.pass),
-  }
+  return ResultText(d), rows
 end
 ns.FeedLines = FeedLines
+
+-- Player lines per box: the biggest group in the list, 1 to MAX_ROWS.
+local rows = 1
+local function CountRows(drops)
+  local n = 1
+  for _, d in ipairs(drops) do n = math.max(n, #d.rolls) end
+  rows = math.min(n, MAX_ROWS)
+  return rows
+end
+
+local function EntryH() return 2 * ENTRY_PAD + ICON + 4 + rows * LINE_H end
 
 ---------------------------------------------------------------------------
 -- Which way the list opens
 ---------------------------------------------------------------------------
 local function ListHeight(n)
-  return 2 * PAD + HEADER_H + math.max(n, 0) * (ENTRY_H + GAP) - (n > 0 and GAP or 0) + (n == 0 and FOOTER_H or 0)
+  return 2 * PAD + HEADER_H + math.max(n, 0) * (EntryH() + GAP) - (n > 0 and GAP or 0) + (n == 0 and FOOTER_H or 0)
 end
 
 local function Num(...)
@@ -149,6 +154,7 @@ end
 --   is short, so the list never covers the button.
 --   left / right: to the right when the list fits there, else to the left.
 local function Layout(want)
+  CountRows(FeedDrops())
   local v, hz = S().feedV, S().feedH
   local sw, sh = Num(UIParent.GetWidth, UIParent), Num(UIParent.GetHeight, UIParent)
   local top, bottom, left
@@ -208,7 +214,7 @@ local function GetEntry(i)
   local e = entries[i]
   if e then return e end
   e = CreateFrame("Frame", nil, list, ns.BACKDROP_TEMPLATE)
-  e:SetSize(ENTRY_W, ENTRY_H)
+  e:SetWidth(ENTRY_W)
   ns.ApplyBackdrop(e)
   if e.SetBackdropColor then e:SetBackdropColor(0.08, 0.08, 0.08, 0.9) end
 
@@ -261,19 +267,35 @@ local function FillEntry(e, d)
 
   local result, lines = FeedLines(d)
   e.result:SetText(result)
-  for k, text in ipairs(lines) do
-    local fs = e.groups[k]
-    if not fs then
-      -- one line each, cut short when too long (a raid): the box keeps its height
-      fs = NewText(e)
-      fs:SetSize(GROUP_W, LINE_H)
-      if fs.SetWordWrap then fs:SetWordWrap(false) end
-      fs:SetPoint("TOPLEFT", e, "TOPLEFT", ENTRY_PAD, -ENTRY_PAD - ICON - 4 - (k - 1) * LINE_H)
-      e.groups[k] = fs
+  if #lines == 0 then
+    lines = { { "|cff888888" .. L.WAITING_CHOICES .. "|r", "" } }
+  elseif #lines > rows then -- a raid: the last line sums up the rest
+    local hidden = #lines - rows + 1
+    for k = #lines, rows, -1 do lines[k] = nil end
+    lines[rows] = { "|cff888888" .. L.FEED_MORE_PLAYERS:format(hidden) .. "|r", "" }
+  end
+  for k = 1, math.max(#lines, #e.groups) do
+    local row = e.groups[k]
+    if not row and lines[k] then
+      local y = -ENTRY_PAD - ICON - 4 - (k - 1) * LINE_H
+      row = { name = NewText(e), roll = NewText(e) }
+      row.name:SetSize(GROUP_W - ROLL_W - 4, LINE_H)
+      if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+      row.name:SetPoint("TOPLEFT", e, "TOPLEFT", ENTRY_PAD, y)
+      row.roll:SetSize(ROLL_W, LINE_H)
+      row.roll:SetJustifyH("RIGHT")
+      row.roll:SetPoint("TOPRIGHT", e, "TOPRIGHT", -ENTRY_PAD, y)
+      e.groups[k] = row
     end
-    fs:SetText(text)
+    if row then
+      local line = lines[k]
+      row.name:SetText(line and line[1] or "")
+      row.roll:SetText(line and line[2] or "")
+      if line then row.name:Show(); row.roll:Show() else row.name:Hide(); row.roll:Hide() end
+    end
   end
   e.lineCount = #lines -- for the tests
+  e:SetHeight(EntryH())
 end
 
 ---------------------------------------------------------------------------
@@ -381,7 +403,7 @@ Render = function()
     e:ClearAllPoints()
     e:SetPoint("TOPLEFT", list, "TOPLEFT", PAD, y)
     e:Show()
-    y = y - ENTRY_H - GAP
+    y = y - EntryH() - GAP
   end
   if #shown == 0 then
     list.empty:ClearAllPoints()
@@ -421,7 +443,7 @@ local function ShowProgressTooltip(self)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(d.link or "?")
     GameTooltip:AddLine(result)
-    for _, line in ipairs(lines) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+    for _, line in ipairs(lines) do GameTooltip:AddDoubleLine(line[1], line[2], 1, 1, 1, 1, 1, 1) end
   end
   GameTooltip:Show()
   self.tooltipShown = true -- for the tests

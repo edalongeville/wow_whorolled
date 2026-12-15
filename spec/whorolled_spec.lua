@@ -853,21 +853,21 @@ describe("list of recent rolls", function()
     assert.are.equal("99+", btn().badge.text:GetText())
   end)
 
-  it("shows one box per item: the winner, then one line per choice with the game's icons", function()
+  it("shows one box per item: the winner, then one line per player with their choice's icon", function()
     env.SlashCmdList.WHOROLLED("test")
     finish() -- Arwyn pass, Brogar pass, Célia need, Dorn greed, you pass
     ns.SetFeedOpen(true)
     local e = ns.feedEntries[1]
     assert.are.equal(ns.testFrames[1].drop, e.drop)
     assert.matches("Célia", e.result:GetText(), 1, true)
-    assert.are.equal(3, e.lineCount) -- need, greed, pass
-    local need = e.groups[1]:GetText()
-    assert.are.equal(1, need:find(ns.STATE_ICON.need, 1, true))
-    assert.matches("Célia", need, 1, true)
-    local pass = e.groups[3]:GetText()
-    assert.are.equal(1, pass:find(ns.STATE_ICON.pass, 1, true))
-    assert.matches("Arwyn", pass, 1, true)
-    assert.matches("Panda", pass, 1, true)
+    assert.are.equal(5, e.lineCount) -- one per player
+    local first = e.groups[1].name:GetText() -- the winner first
+    assert.are.equal(1, first:find(ns.STATE_ICON.need, 1, true))
+    assert.matches("Célia", first, 1, true)
+    assert.are.equal(tostring(rollsByName(e.drop)["Célia"].roll), e.groups[1].roll:GetText())
+    assert.are.equal(1, e.groups[2].name:GetText():find(ns.STATE_ICON.greed, 1, true))
+    assert.matches("Dorn", e.groups[2].name:GetText(), 1, true)
+    for k = 3, 5 do assert.are.equal(1, e.groups[k].name:GetText():find(ns.STATE_ICON.pass, 1, true)) end
   end)
 
   it("says a roll is in progress and how many are still choosing", function()
@@ -1004,25 +1004,31 @@ describe("list of recent rolls: layout", function()
     b.GetLeft, b.GetRight = function() return x - 18 end, function() return x + 18 end
     b.GetBottom, b.GetTop = function() return y - 18 end, function() return y + 18 end
   end
-  local function drops(n) for i = 1, n do ns.RC:NewDrop("k" .. i, LINK) end end
+  local function drops(n) -- n rolls of a group of five
+    for i = 1, n do
+      local d = ns.RC:NewDrop("k" .. i, LINK)
+      for p = 1, 5 do ns.RC:SetRoll(d, "P" .. p, "MAGE", "pass") end
+    end
+  end
 
   it("sits right of the loot roll windows until moved", function()
     local point, rel, relPoint = btn():GetPoint(1)
     assert.are.same({ "BOTTOMLEFT", env.WhoRolledRollAnchor, "BOTTOMRIGHT" }, { point, rel, relPoint })
   end)
 
-  it("always shows the Need, Greed and Pass lines, a dash when nobody chose", function()
-    local d = ns.RC:NewDrop("k", LINK)
-    ns.RC:SetRoll(d, "Zed", "WARRIOR", "need", 50)
-    local _, lines = ns.FeedLines(d)
-    assert.are.equal(3, #lines)
-    assert.matches("Zed", lines[1], 1, true)
-    assert.matches("—", lines[2], 1, true)
-    assert.matches("—", lines[3], 1, true)
-    ns.RC:SetRoll(d, "Ann", "MAGE", "transmog")
-    _, lines = ns.FeedLines(d)
-    assert.are.equal(3, #lines) -- transmog joins the greed line
-    assert.matches("Ann", lines[2], 1, true)
+  it("gives every box as many lines as the biggest group, 10 at most, then +N", function()
+    local small = ns.RC:NewDrop("a", LINK)
+    ns.RC:SetRoll(small, "Zed", "WARRIOR", "need", 50)
+    local big = ns.RC:NewDrop("b", LINK)
+    for i = 1, 4 do ns.RC:SetRoll(big, "P" .. i, "MAGE", "greed", i) end
+    ns.SetFeedOpen(true)
+    local e = ns.feedEntries
+    assert.are.equal(e[1]:GetHeight(), e[2]:GetHeight()) -- 1 player and 4 players: same height
+    assert.are.equal(1, e[2].lineCount)
+    for i = 5, 25 do ns.RC:SetRoll(big, "P" .. i, "MAGE", "pass") end -- a raid
+    ns.FeedRefresh()
+    assert.are.equal(10, e[1].lineCount)
+    assert.matches("+16 autres", e[1].groups[10].name:GetText(), 1, true)
   end)
 
   it("shows 5 at once and keeps its height while scrolling, with a scroll bar", function()
@@ -1069,7 +1075,7 @@ describe("list of recent rolls: layout", function()
     local l = ns.feedList()
     assert.are.equal("down", (ns.FeedDirections()))
     assert.are.equal(5, #l.shownDrops)
-    at(800, 300) -- forced down, 278 px below: two boxes fit
+    at(800, 300) -- forced down, 278 px below: two boxes of five players fit
     env.WhoRolledDB.settings.feedV = "down"
     ns.FeedRefresh()
     assert.are.equal("down", (ns.FeedDirections()))
