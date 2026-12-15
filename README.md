@@ -19,7 +19,7 @@ The addon is still being tested.
   - a red badge in the top right corner of the button counts the results that came in since the list was last opened
   - when a roll goes on after you have chosen (or without its window), a watch shows on the button and hovering the button shows that roll. Otherwise hovering the button does nothing
   - the list opens down from a button in the top half of the screen, up from the bottom half, the other way when there is not enough room, with fewer boxes when even that is short: it never covers the button. It extends to the right unless it would not fit. Both can be forced in the options (*Derniers jets* page)
-  - *Vider* empties the list (the history window keeps everything), *Historique* opens the history window
+  - *Vider* empties and closes the list (the history window keeps everything), *Historique* opens the history window
 - A history window (`/whorolled history`): one line per item with its winner and boss, then the choices grouped by type. Hover an item for its tooltip, shift-click to link it in chat. Movable, resizable, closes with Escape; keeps the last 200 items
 - Roll data comes from the client's loot history (`C_LootHistory`). If that turns out to be empty, `/whorolled source chat` reads the loot chat messages instead, matched against the client's own localized strings (works on French and English clients)
 - The loot roll frames sit 300 px above the bottom of the screen by default (the game's own spot is on top of the action bars, which would hide the bar under them). They can be moved anywhere with `/whorolled move`, and stay there

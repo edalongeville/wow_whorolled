@@ -931,12 +931,16 @@ describe("list of recent rolls", function()
     assert.are.equal(env.WhoRolledDB.history[30], ns.FeedDrops()[1])
   end)
 
-  it("Clear empties the list but keeps the history", function()
+  it("Clear empties the list and closes it, but keeps the history", function()
     for i = 1, 3 do ns.RC:NewDrop("k" .. i, LINK) end
     ns.SetFeedOpen(true)
-    ns.ClearFeed()
+    local clear = ns.feedList().clear
+    clear._scripts.OnClick(clear)
+    assert.is_false(ns.feedList():IsShown())
+    assert.is_false(env.WhoRolledDB.settings.feedOpen)
     assert.are.equal(0, #ns.FeedDrops())
     assert.are.equal(3, #env.WhoRolledDB.history)
+    ns.SetFeedOpen(true)
     assert.are.equal(0, #ns.feedList().shownDrops)
     assert.is_true(ns.feedList().empty:IsShown())
     ns.RC:NewDrop("k4", LINK)

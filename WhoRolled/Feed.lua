@@ -608,14 +608,14 @@ function ns.ToggleFeed()
   ns.SetFeedOpen(not (list and list:IsShown()))
 end
 
--- "Clear": empties the list; the history window keeps the rolls.
+-- "Clear": empties the list and closes it; the history window keeps the rolls.
 function ns.ClearFeed()
   for _, d in ipairs(WhoRolledDB.history) do
     d.dismissed = true
     d.unread = nil
   end
   offset = 0
-  ns.FeedRefresh()
+  ns.SetFeedOpen(false)
 end
 
 function ns.SetFeed(v)
