@@ -15,7 +15,8 @@ local DEFAULTS = {
   -- list of recent rolls (Feed.lua)
   feed = true,
   feedOpen = false,
-  feedSize = 20,  -- rolls in the list
+  feedSize = 20,  -- rolls kept in the list
+  feedVisible = 5, -- boxes shown at once (the scroll bar goes through the rest)
   feedV = "auto", -- the list opens "up" / "down" / "auto" (from where the button is)
   feedH = "auto", -- and "left" / "right" / "auto"
 }

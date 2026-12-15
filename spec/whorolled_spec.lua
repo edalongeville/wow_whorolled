@@ -806,7 +806,12 @@ describe("list of recent rolls", function()
   end)
 
   local function btn() return ns.feedButton() end
-  local function at(x, y) btn().GetCenter = function() return x, y end end
+  -- the button (36 px) centred on x, y
+  local function at(x, y)
+    local b = btn()
+    b.GetLeft, b.GetRight = function() return x - 18 end, function() return x + 18 end
+    b.GetBottom, b.GetTop = function() return y - 18 end, function() return y + 18 end
+  end
   -- plays test roll i to its end: the others choose, you pass
   local function finish(i)
     H.runTimers()
@@ -887,8 +892,8 @@ describe("list of recent rolls", function()
     assert.are.same({ "BOTTOMLEFT", btn(), "TOPLEFT" }, { point, rel, relPoint })
   end)
 
-  it("opens the way set in the options, wherever the button is", function()
-    at(100, 100)
+  it("opens the way set in the options, wherever the button is (when there is room)", function()
+    at(100, 400) -- lower left: automatic would be up and right
     assert.are.equal("up", ns.CycleFeedDirection("feedV"))
     assert.are.equal("down", ns.CycleFeedDirection("feedV"))
     assert.are.equal("left", ns.CycleFeedDirection("feedH"))
@@ -938,14 +943,18 @@ describe("list of recent rolls", function()
     assert.is_nil(env.WhoRolledDB.settings.feedPos)
   end)
 
-  it("hovering does nothing, unless a roll goes on without its window: then a watch and a tooltip", function()
+  it("hovering does nothing, unless a roll goes on after your choice: then a watch and a tooltip", function()
     local b = btn()
     env.SlashCmdList.WHOROLLED("test")
     b._scripts.OnEnter(b)
-    assert.is_falsy(b.tooltipShown) -- the roll window is on screen
+    assert.is_falsy(b.tooltipShown) -- you have not chosen yet
     assert.is_false(b.watch:IsShown())
-    ns.TestChoose(ns.testFrames[1], "need")
-    ns.testFrames[1]:Hide() -- the game closes it, the others still choose
+    ns.TestChoose(ns.testFrames[1], "need") -- the test window stays, the others still choose
+    assert.is_true(b.watch:IsShown())
+    b._scripts.OnEnter(b)
+    assert.is_true(b.tooltipShown)
+    b._scripts.OnLeave(b)
+    ns.testFrames[1]:Hide() -- the window gone: still shown
     assert.is_true(b.watch:IsShown())
     b._scripts.OnEnter(b)
     assert.is_true(b.tooltipShown)
@@ -979,5 +988,101 @@ describe("list of recent rolls", function()
     cb:SetChecked(true)
     cb._scripts.OnClick(cb)
     assert.is_true(btn():IsShown())
+  end)
+end)
+
+describe("list of recent rolls: layout", function()
+  local ns, env
+  before_each(function()
+    ns, env = H.load()
+    env.UIParent._width, env.UIParent._height = 1600, 1000
+  end)
+
+  local function btn() return ns.feedButton() end
+  local function at(x, y)
+    local b = btn()
+    b.GetLeft, b.GetRight = function() return x - 18 end, function() return x + 18 end
+    b.GetBottom, b.GetTop = function() return y - 18 end, function() return y + 18 end
+  end
+  local function drops(n) for i = 1, n do ns.RC:NewDrop("k" .. i, LINK) end end
+
+  it("sits right of the loot roll windows until moved", function()
+    local point, rel, relPoint = btn():GetPoint(1)
+    assert.are.same({ "BOTTOMLEFT", env.WhoRolledRollAnchor, "BOTTOMRIGHT" }, { point, rel, relPoint })
+  end)
+
+  it("always shows the Need, Greed and Pass lines, a dash when nobody chose", function()
+    local d = ns.RC:NewDrop("k", LINK)
+    ns.RC:SetRoll(d, "Zed", "WARRIOR", "need", 50)
+    local _, lines = ns.FeedLines(d)
+    assert.are.equal(3, #lines)
+    assert.matches("Zed", lines[1], 1, true)
+    assert.matches("—", lines[2], 1, true)
+    assert.matches("—", lines[3], 1, true)
+    ns.RC:SetRoll(d, "Ann", "MAGE", "transmog")
+    _, lines = ns.FeedLines(d)
+    assert.are.equal(3, #lines) -- transmog joins the greed line
+    assert.matches("Ann", lines[2], 1, true)
+  end)
+
+  it("shows 5 at once and keeps its height while scrolling, with a scroll bar", function()
+    drops(12)
+    at(800, 300)
+    ns.SetFeedOpen(true)
+    local l = ns.feedList()
+    assert.are.equal(5, #l.shownDrops)
+    local h = l:GetHeight()
+    assert.is_true(l.scroll:IsShown())
+    for _ = 1, 3 do l._scripts.OnMouseWheel(l, 1) end -- opens up: the wheel up goes to older rolls
+    assert.are.equal(h, l:GetHeight())
+    assert.are.equal(env.WhoRolledDB.history[12 - 3], l.shownDrops[5]) -- 3 newer ones scrolled past
+    l.scroll:SetValue(0) -- top of the bar: the oldest
+    assert.are.equal(env.WhoRolledDB.history[1], l.shownDrops[1])
+    assert.are.equal(h, l:GetHeight())
+  end)
+
+  it("has no scroll bar when everything fits", function()
+    drops(3)
+    ns.SetFeedOpen(true)
+    assert.are.equal(3, #ns.feedList().shownDrops)
+    assert.is_false(ns.feedList().scroll:IsShown())
+  end)
+
+  it("shows as many at once as set", function()
+    drops(12)
+    ns.SetFeedVisible(2)
+    ns.SetFeedOpen(true)
+    assert.are.equal(2, #ns.feedList().shownDrops)
+  end)
+
+  it("never covers the button near the top of the screen: opens down, or shows fewer boxes", function()
+    drops(12)
+    env.WhoRolledDB.settings.feedV = "up" -- forced up, but only 56 px above the button: down instead
+    at(800, 922)
+    ns.SetFeedOpen(true)
+    local l = ns.feedList()
+    assert.are.equal("down", (ns.FeedDirections()))
+    assert.are.equal(5, #l.shownDrops)
+    at(800, 300) -- forced down, 278 px below: two boxes fit
+    env.WhoRolledDB.settings.feedV = "down"
+    ns.FeedRefresh()
+    assert.are.equal("down", (ns.FeedDirections()))
+    assert.are.equal(2, #l.shownDrops)
+    assert.is_true(l:GetHeight() <= 278)
+    env.WhoRolledDB.settings.feedV = "auto"
+    at(800, 450) -- lower half, but not enough room below for 5 boxes
+    ns.FeedRefresh()
+    assert.are.equal("up", (ns.FeedDirections()))
+    at(800, 200) -- room above
+    ns.FeedRefresh()
+    assert.are.equal("up", (ns.FeedDirections()))
+    assert.are.equal(5, #l.shownDrops)
+  end)
+
+  it("extends to the left only when it would not fit on the right", function()
+    at(1200, 500)
+    assert.are.equal("right", select(2, ns.FeedDirections()))
+    at(1500, 500)
+    assert.are.equal("left", select(2, ns.FeedDirections()))
   end)
 end)

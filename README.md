@@ -13,12 +13,13 @@ The addon is still being tested.
   4. the bar goes away a few seconds later ("Show the result for" in the options, 10 s by default)
 
   A list beside it shows who chose what, with the rolls and class colours: always open by default (click the bar to hide it, or turn "always show" off in the options to have it closed until you click). The bar leaves with the game's roll frame: the roll goes on in the list of recent rolls below (with that list turned off, the bar stays in place until the result has been shown)
-- **List of recent rolls**, like a notification area: a round button anywhere on screen. Click it to open or close the list, shift + left drag to move it.
-  - one box per item, newest next to the button: the item (tooltip on hover, shift-click to link it), the winner with their roll, then one line per choice with the game's Need / Greed / Pass icons, who chose it and their roll. A roll still going on says "En cours" and fills in live
+- **List of recent rolls**, like a notification area: a round button, by default right of the loot roll windows (it follows them when they are moved). Click it to open or close the list, shift + left drag to move it.
+  - one box per item, newest next to the button: the item (tooltip on hover, shift-click to link it), the winner with their roll, then always three lines, Need / Greed / Pass with the game's icons, who chose it and their roll (a dash when nobody did; transmog joins the Greed line). Every box has the same height, so the list keeps its size while scrolling. A roll still going on says "En cours – N en attente" and fills in live
+  - 5 boxes at once (1 to 10), a scroll bar on the right and the mouse wheel for the others; 20 rolls kept (5 to 50)
   - a red badge in the top right corner of the button counts the results that came in since the list was last opened
-  - when a roll goes on but its window is gone (the game closes it once you have chosen), a watch shows on the button and hovering the button shows that roll. Otherwise hovering the button does nothing
-  - the list opens up or down and left or right depending on which quarter of the screen the button is in; both can be forced in the options (*Derniers jets* page). The mouse wheel goes through older rolls; *Vider* empties the list (the history window keeps everything), *Historique* opens the history window
-  - 20 rolls by default (5 to 50)
+  - when a roll goes on after you have chosen (or without its window), a watch shows on the button and hovering the button shows that roll. Otherwise hovering the button does nothing
+  - the list opens down from a button in the top half of the screen, up from the bottom half, the other way when there is not enough room, with fewer boxes when even that is short: it never covers the button. It extends to the right unless it would not fit. Both can be forced in the options (*Derniers jets* page)
+  - *Vider* empties the list (the history window keeps everything), *Historique* opens the history window
 - A history window (`/whorolled history`): one line per item with its winner and boss, then the choices grouped by type. Hover an item for its tooltip, shift-click to link it in chat. Movable, resizable, closes with Escape; keeps the last 200 items
 - Roll data comes from the client's loot history (`C_LootHistory`). If that turns out to be empty, `/whorolled source chat` reads the loot chat messages instead, matched against the client's own localized strings (works on French and English clients)
 - The loot roll frames sit 300 px above the bottom of the screen by default (the game's own spot is on top of the action bars, which would hide the bar under them). They can be moved anywhere with `/whorolled move`, and stay there

@@ -8,23 +8,29 @@ local L = ns.L
 -- of the last rolls, newest nearest the button: one box per item with its winner and, one line
 -- per choice (the game's Need / Greed / Pass icons), who chose it and their roll.
 -- The red badge on the button counts the results that came in since the list was last opened.
--- When a roll is still going on but its window is gone (you chose, the game closed it), a watch
+-- When a roll is still going on and you have already chosen (or its window is gone), a watch
 -- shows on the button, and hovering the button shows that roll. Otherwise hovering does nothing.
--- The list opens up or down, left or right, depending on where the button is (or as set in the
--- options).
+-- Every box has the same height (Need, Greed and Pass lines always shown), so the list keeps its
+-- size while scrolling; a scroll bar on the right goes through the older rolls.
+-- The list opens up or down (where there is room) and left or right, depending on where the button
+-- is (or as set in the options). By default the button sits right of the loot roll windows.
 ---------------------------------------------------------------------------
 
 local BTN = 36
 local LIST_W = 300
 local PAD = 8
+local SCROLL_W = 14
+local ENTRY_W = LIST_W - 2 * PAD - SCROLL_W - 4
 local ENTRY_PAD = 6
 local ICON = 28
 local GAP = 4
+local LINE_H = 14
+local LINES = 3 -- Need, Greed, Pass
+local ENTRY_H = 2 * ENTRY_PAD + ICON + 4 + LINES * LINE_H
 local HEADER_H = 26
 local FOOTER_H = 16
-local GROUP_W = LIST_W - 2 * PAD - 2 * ENTRY_PAD
+local GROUP_W = ENTRY_W - 2 * ENTRY_PAD
 local STALE = 300 -- an unfinished roll older than this (s) has lost its result: no longer "in progress"
-local DEFAULT_POS = { "RIGHT", "RIGHT", -80, 150 }
 local WATCH = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 
 local button, list
@@ -52,16 +58,25 @@ local function FeedDrops()
 end
 ns.FeedDrops = FeedDrops
 
--- Rolls still going on whose window is no longer on screen: what hovering the button shows.
-local function OffscreenRolls()
+local function ChoseAlready(d)
+  local me = UnitName("player")
+  for _, r in ipairs(d.rolls) do
+    if ns.ShortName(r.name) == me then return (r.state or "pending") ~= "pending" end
+  end
+  return false
+end
+
+-- Rolls still going on where you have chosen already, or whose window is gone: what hovering the
+-- button shows.
+local function WaitingRolls()
   local t, h = {}, WhoRolledDB.history
   for i = #h, math.max(1, #h - 30), -1 do
     local d = h[i]
-    if InProgress(d) and not ns.DropOnScreen(d) then t[#t + 1] = d end
+    if InProgress(d) and (ChoseAlready(d) or not ns.DropOnScreen(d)) then t[#t + 1] = d end
   end
   return t
 end
-ns.OffscreenRolls = OffscreenRolls
+ns.WaitingRolls = WaitingRolls
 
 local function UnreadCount()
   local n = 0
@@ -89,12 +104,13 @@ local function ResultText(d)
   return "|cff888888" .. L.FEED_NO_RESULT .. "|r"
 end
 
-local function ChoiceHead(s)
-  if ns.STATE_ICON[s] then return ns.STATE_ICON[s] end
-  return ns.STATE_COLOR[s] .. ns.STATE_LABEL[s] .. " :|r"
+local function Names(group)
+  return group and table.concat(group, ", ") or "|cff666666—|r"
 end
 
--- { result, { line per choice, in the order Need, Transmog, Greed, Pass, still choosing } }
+-- { result, { Need line, Greed line, Pass line } }: the three lines are always there (a dash when
+-- nobody chose it), so every box has the same height. Transmog, rare, joins the Greed line; who is
+-- still choosing is counted on the result line.
 local function FeedLines(d)
   local groups = {}
   for _, r in ipairs(ns.SortedRolls(d)) do
@@ -103,36 +119,75 @@ local function FeedLines(d)
     local g = groups[s]
     g[#g + 1] = ns.Colored(r.name, r.class) .. (r.roll and (" |cffffffff" .. r.roll .. "|r") or "")
   end
-  local lines = {}
-  for _, s in ipairs(ns.STATE_SEQ) do
-    if groups[s] then lines[#lines + 1] = ChoiceHead(s) .. " " .. table.concat(groups[s], ", ") end
+  local greed = ns.STATE_ICON.greed .. " " .. Names(groups.greed)
+  if groups.transmog then
+    greed = greed .. "  " .. ns.STATE_COLOR.transmog .. ns.STATE_LABEL.transmog .. " :|r " .. Names(groups.transmog)
   end
-  return ResultText(d), lines
+  return ResultText(d), {
+    ns.STATE_ICON.need .. " " .. Names(groups.need),
+    greed,
+    ns.STATE_ICON.pass .. " " .. Names(groups.pass),
+  }
 end
 ns.FeedLines = FeedLines
 
 ---------------------------------------------------------------------------
 -- Which way the list opens
 ---------------------------------------------------------------------------
-local function Directions()
+local function ListHeight(n)
+  return 2 * PAD + HEADER_H + math.max(n, 0) * (ENTRY_H + GAP) - (n > 0 and GAP or 0) + (n == 0 and FOOTER_H or 0)
+end
+
+local function Num(...)
+  local ok, v = pcall(...)
+  return ok and tonumber(v) or nil
+end
+
+-- Which way the list opens, and how many boxes fit that way.
+--   up / down: from the half of the screen the button is in (top half: down); when the boxes don't
+--   fit that way and there is more room the other way, the other way. Fewer boxes when even that
+--   is short, so the list never covers the button.
+--   left / right: to the right when the list fits there, else to the left.
+local function Layout(want)
   local v, hz = S().feedV, S().feedH
-  if v == "auto" or hz == "auto" then
-    local cx, cy
-    if button and button.GetCenter then cx, cy = button:GetCenter() end
-    local w = UIParent.GetWidth and UIParent:GetWidth()
-    local h = UIParent.GetHeight and UIParent:GetHeight()
-    w, h = tonumber(w) or 0, tonumber(h) or 0
-    if v == "auto" then v = (tonumber(cy) and h > 0 and cy < h / 2) and "up" or "down" end
-    if hz == "auto" then hz = (tonumber(cx) and w > 0 and cx < w / 2) and "right" or "left" end
+  local sw, sh = Num(UIParent.GetWidth, UIParent), Num(UIParent.GetHeight, UIParent)
+  local top, bottom, left
+  if button then
+    top, bottom = Num(button.GetTop, button), Num(button.GetBottom, button)
+    left = Num(button.GetLeft, button)
   end
+  local room = {}
+  if sh and top and bottom then room.up, room.down = sh - top - 4, bottom - 4 end
+  if v == "auto" then
+    v = "down"
+    if sh and top and bottom and (top + bottom) / 2 < sh / 2 then v = "up" end
+    local other = v == "up" and "down" or "up"
+    if room[v] and room[v] < ListHeight(want) and room[other] > room[v] then v = other end
+  end
+  if hz == "auto" then
+    hz = "right"
+    if sw and left and sw - left < LIST_W then hz = "left" end
+  end
+  local function fit(way)
+    local n = want
+    while n > 1 and room[way] and room[way] < ListHeight(n) do n = n - 1 end
+    return n
+  end
+  local n = fit(v)
+  if room[v] and room[v] < ListHeight(n) then -- not even one box (forced way): the other way
+    local other = v == "up" and "down" or "up"
+    if room[other] > room[v] then v, n = other, fit(other) end
+  end
+  return v, hz, n
+end
+
+local function Visible() return S().feedVisible end
+
+local function Directions()
+  local v, hz = Layout(Visible())
   return v, hz
 end
 ns.FeedDirections = Directions
-
-local function MaxListHeight()
-  local h = tonumber(UIParent.GetHeight and UIParent:GetHeight()) or 0
-  return h > 0 and math.floor(h * 0.6) or 450
-end
 
 ---------------------------------------------------------------------------
 -- An item box
@@ -153,13 +208,13 @@ local function GetEntry(i)
   local e = entries[i]
   if e then return e end
   e = CreateFrame("Frame", nil, list, ns.BACKDROP_TEMPLATE)
-  e:SetWidth(LIST_W - 2 * PAD)
+  e:SetSize(ENTRY_W, ENTRY_H)
   ns.ApplyBackdrop(e)
   if e.SetBackdropColor then e:SetBackdropColor(0.08, 0.08, 0.08, 0.9) end
 
   -- the item: its tooltip on hover, shift-click links it in the chat
   local item = CreateFrame("Button", nil, e)
-  item:SetSize(LIST_W - 2 * PAD - 2 * ENTRY_PAD, ICON)
+  item:SetSize(GROUP_W, ICON)
   item:SetPoint("TOPLEFT", e, "TOPLEFT", ENTRY_PAD, -ENTRY_PAD)
   item:SetScript("OnEnter", function(self)
     if not e.drop or not e.drop.link then return end
@@ -194,7 +249,7 @@ local function GetEntry(i)
   return e
 end
 
--- Fills box e with roll d; returns its height.
+-- Fills box e with roll d.
 local function FillEntry(e, d)
   e.drop = d
   e.icon:SetTexture(d.itemID and ns.ItemIcon(d.itemID) or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -206,26 +261,19 @@ local function FillEntry(e, d)
 
   local result, lines = FeedLines(d)
   e.result:SetText(result)
-  local y = -ENTRY_PAD - ICON - 4
   for k, text in ipairs(lines) do
     local fs = e.groups[k]
     if not fs then
+      -- one line each, cut short when too long (a raid): the box keeps its height
       fs = NewText(e)
-      fs:SetWidth(GROUP_W)
-      if fs.SetWordWrap then fs:SetWordWrap(true) end
+      fs:SetSize(GROUP_W, LINE_H)
+      if fs.SetWordWrap then fs:SetWordWrap(false) end
+      fs:SetPoint("TOPLEFT", e, "TOPLEFT", ENTRY_PAD, -ENTRY_PAD - ICON - 4 - (k - 1) * LINE_H)
       e.groups[k] = fs
     end
-    fs:ClearAllPoints()
-    fs:SetPoint("TOPLEFT", e, "TOPLEFT", ENTRY_PAD, y)
     fs:SetText(text)
-    fs:Show()
-    y = y - (tonumber(fs.GetStringHeight and fs:GetStringHeight()) or 12) - 2
   end
-  for k = #lines + 1, #e.groups do e.groups[k]:Hide() end
   e.lineCount = #lines -- for the tests
-  local height = -y + ENTRY_PAD - 2
-  e:SetHeight(height)
-  return height
 end
 
 ---------------------------------------------------------------------------
@@ -241,12 +289,45 @@ local function SmallButton(parent, text, width, onClick)
   return b
 end
 
+local function MaxOffset(total, n) return math.max(0, total - n) end
+
+-- The scroll bar runs from the oldest roll (top) to the newest when the list opens up, the other
+-- way when it opens down: the end next to the button is always the newest.
+local function ScrollTo(value)
+  local v, _, n = Layout(Visible())
+  local max = MaxOffset(#FeedDrops(), n)
+  value = math.floor(value + 0.5)
+  offset = (v == "up") and (max - value) or value
+  Render()
+end
+
+local function CreateScrollBar()
+  local sb = CreateFrame("Slider", nil, list, ns.BACKDROP_TEMPLATE)
+  sb:SetOrientation("VERTICAL")
+  sb:SetWidth(SCROLL_W)
+  sb:SetPoint("TOPRIGHT", list, "TOPRIGHT", -PAD + 2, -PAD - HEADER_H)
+  sb:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -PAD + 2, PAD)
+  if sb.SetBackdrop then
+    sb:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8" })
+    sb:SetBackdropColor(0, 0, 0, 0.5)
+  end
+  sb:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+  local thumb = sb.GetThumbTexture and sb:GetThumbTexture()
+  if thumb and thumb.SetSize then thumb:SetSize(SCROLL_W + 4, 24) end
+  sb:SetValueStep(1)
+  if sb.SetObeyStepOnDrag then sb:SetObeyStepOnDrag(true) end
+  sb:SetScript("OnValueChanged", function(_, value)
+    if not sb.updating then ScrollTo(value) end
+  end)
+  sb:Hide()
+  return sb
+end
+
 local function CreateList()
   list = CreateFrame("Frame", "WhoRolledFeedList", UIParent, ns.BACKDROP_TEMPLATE)
   list:SetWidth(LIST_W)
   list:SetFrameStrata("MEDIUM")
   list:SetFrameLevel(25)
-  list:SetClampedToScreen(true)
   list:EnableMouse(true)
   ns.ApplyBackdrop(list)
 
@@ -260,22 +341,23 @@ local function CreateList()
 
   list.empty = list:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   list.empty:SetText(L.FEED_EMPTY)
-  list.more = list:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  list.scroll = CreateScrollBar()
 
   -- the wheel goes through older rolls, away from the button
   list:EnableMouseWheel(true)
   list:SetScript("OnMouseWheel", function(_, delta)
-    local v = Directions()
+    local v = Layout(Visible())
     offset = offset + ((v == "down") and -delta or delta)
     Render()
   end)
   list:Hide()
 end
 
--- Lays the boxes out from the button's side; the header stays on top.
+-- Lays the boxes out from the button's side; the header stays on top. The list's height only
+-- depends on how many boxes fit, never on what they say.
 Render = function()
   if not (list and list:IsShown()) then return end
-  local v, hz = Directions()
+  local v, hz, n = Layout(Visible())
   list:ClearAllPoints()
   local side = hz == "right" and "LEFT" or "RIGHT" -- the list's edge lined up with the button's
   if v == "down" then
@@ -285,41 +367,20 @@ Render = function()
   end
 
   local drops = FeedDrops()
-  offset = math.max(0, math.min(offset, #drops - 1))
-  local room = MaxListHeight() - HEADER_H - FOOTER_H - 2 * PAD
-  local shown, used = {}, 0
-  for i = offset + 1, #drops do
+  local max = MaxOffset(#drops, n)
+  offset = math.max(0, math.min(offset, max))
+  local shown = {}
+  for i = offset + 1, math.min(#drops, offset + n) do
     local e = GetEntry(#shown + 1)
-    local h = FillEntry(e, drops[i])
-    if #shown > 0 and used + h + GAP > room then break end
+    FillEntry(e, drops[i])
     shown[#shown + 1] = e
-    used = used + h + GAP
   end
   for k = #shown + 1, #entries do
     entries[k]:Hide()
     entries[k].drop = nil
   end
 
-  local older = #drops - offset - #shown
-  local moreText
-  if offset > 0 or older > 0 then
-    local parts = {}
-    if offset > 0 then parts[#parts + 1] = L.FEED_NEWER:format(offset) end
-    if older > 0 then parts[#parts + 1] = L.FEED_OLDER:format(older) end
-    moreText = table.concat(parts, " · ")
-  end
-
-  -- top to bottom: header, [more, when it opens up], boxes, [more, when it opens down]
   local y = -PAD - HEADER_H
-  local function placeMore()
-    list.more:ClearAllPoints()
-    list.more:SetPoint("TOPLEFT", list, "TOPLEFT", PAD + 2, y)
-    list.more:SetText(moreText)
-    list.more:Show()
-    y = y - FOOTER_H
-  end
-  list.more:Hide()
-  if moreText and v == "up" then placeMore() end
   local first, last, step = 1, #shown, 1
   if v == "up" then first, last, step = #shown, 1, -1 end -- newest at the bottom, next to the button
   for k = first, last, step do
@@ -327,18 +388,28 @@ Render = function()
     e:ClearAllPoints()
     e:SetPoint("TOPLEFT", list, "TOPLEFT", PAD, y)
     e:Show()
-    y = y - e:GetHeight() - GAP
+    y = y - ENTRY_H - GAP
   end
   if #shown == 0 then
     list.empty:ClearAllPoints()
     list.empty:SetPoint("TOPLEFT", list, "TOPLEFT", PAD + 2, y)
     list.empty:Show()
-    y = y - FOOTER_H
   else
     list.empty:Hide()
   end
-  if moreText and v == "down" then placeMore() end
-  list:SetHeight(-y + PAD - GAP)
+  list:SetHeight(ListHeight(#shown))
+
+  local sb = list.scroll
+  if max > 0 then
+    sb.updating = true
+    sb:SetMinMaxValues(0, max)
+    sb:SetValue(v == "up" and (max - offset) or offset)
+    sb.updating = false
+    sb:Show()
+  else
+    sb:Hide()
+  end
+
   list.shownDrops = {} -- for the tests, top to bottom
   for k = first, last, step do list.shownDrops[#list.shownDrops + 1] = shown[k].drop end
 end
@@ -347,7 +418,7 @@ end
 -- The button
 ---------------------------------------------------------------------------
 local function ShowProgressTooltip(self)
-  local rolls = OffscreenRolls()
+  local rolls = WaitingRolls()
   if #rolls == 0 then return end
   local _, hz = Directions()
   GameTooltip:SetOwner(self, hz == "right" and "ANCHOR_RIGHT" or "ANCHOR_LEFT")
@@ -363,11 +434,19 @@ local function ShowProgressTooltip(self)
   self.tooltipShown = true -- for the tests
 end
 
+-- Saved place, else right of the loot roll windows (it follows them when they are moved).
 local function PlaceButton()
-  local pos = S().feedPos or DEFAULT_POS
   button:ClearAllPoints()
-  button:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+  local pos = S().feedPos
+  if pos then
+    button:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+  elseif _G.WhoRolledRollAnchor then
+    button:SetPoint("BOTTOMLEFT", _G.WhoRolledRollAnchor, "BOTTOMRIGHT", 12, 0)
+  else
+    button:SetPoint("BOTTOM", UIParent, "BOTTOM", 175, 300)
+  end
 end
+ns.PlaceFeedButton = function() if button then PlaceButton() end end
 
 local function CreateButton()
   button = CreateFrame("Button", "WhoRolledFeedButton", UIParent, ns.BACKDROP_TEMPLATE)
@@ -460,7 +539,7 @@ local function UpdateButton()
   else
     badge:Hide()
   end
-  if #OffscreenRolls() > 0 then button.watch:Show() else button.watch:Hide() end
+  if #WaitingRolls() > 0 then button.watch:Show() else button.watch:Hide() end
 end
 
 ---------------------------------------------------------------------------
@@ -539,6 +618,11 @@ end
 
 function ns.SetFeedSize(n)
   S().feedSize = n
+  ns.FeedRefresh()
+end
+
+function ns.SetFeedVisible(n)
+  S().feedVisible = n
   ns.FeedRefresh()
 end
 
@@ -627,6 +711,30 @@ function ns.BuildFeedOptions(parentCategory)
     refreshing = true
     slider:SetValue(S().feedSize)
     value:SetText(S().feedSize)
+    refreshing = false
+  end
+  y = y - 40
+
+  Text(L.FEED_OPT_VISIBLE, 16)
+  local vis = CreateFrame("Slider", nil, panel, "OptionsSliderTemplate")
+  vis:SetPoint("TOPLEFT", panel, "TOPLEFT", 200, y - 2)
+  vis:SetWidth(200)
+  vis:SetMinMaxValues(1, 10)
+  vis:SetValueStep(1)
+  if vis.SetObeyStepOnDrag then vis:SetObeyStepOnDrag(true) end
+  for _, part in ipairs({ "Low", "High", "Text" }) do
+    if type(vis[part]) == "table" and vis[part].SetText then vis[part]:SetText("") end
+  end
+  local visValue = Text("", 412)
+  vis:SetScript("OnValueChanged", function(_, v)
+    v = math.floor(v + 0.5)
+    visValue:SetText(v)
+    if not refreshing and v ~= S().feedVisible then ns.SetFeedVisible(v) end
+  end)
+  refreshers[#refreshers + 1] = function()
+    refreshing = true
+    vis:SetValue(S().feedVisible)
+    visValue:SetText(S().feedVisible)
     refreshing = false
   end
   y = y - 40
