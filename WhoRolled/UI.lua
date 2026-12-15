@@ -967,12 +967,29 @@ local function ResolveIfDone(f)
 end
 
 -- Your choice on a test roll: the buttons work like the real ones.
+-- The slow player of a test roll chooses now (see RunTest).
+local function LateChoice(f)
+  local late = f.late
+  if not late or f.resolved then return end
+  f.late = nil
+  RC:SetRoll(f.drop, late[1], nil, late[2])
+  ns.OnDropChanged(f.drop)
+end
+
 TestChoose = function(f, choice)
   if f.resolved or f.mine then return end
   f.mine = choice
   SetButtonsEnabled(f, false)
   RC:SetRoll(f.drop, UnitName("player"), nil, choice)
   ns.OnDropChanged(f.drop)
+  if f.late then
+    local d = f.drop
+    C_Timer.After(ns.TEST_LATE, function()
+      if f.drop ~= d then return end
+      LateChoice(f)
+      ResolveIfDone(f)
+    end)
+  end
   ResolveIfDone(f)
 end
 ns.TestChoose = TestChoose
@@ -984,6 +1001,7 @@ function ns.TestTimeout(f)
     f.mine = "pass"
     RC:SetRoll(f.drop, UnitName("player"), nil, "pass")
   end
+  LateChoice(f)
   Resolve(f)
 end
 
@@ -998,6 +1016,9 @@ local CHOICES = {
 }
 
 local testRun = 0
+-- The last fake player chooses this long after you, like a slow player in a real group: the roll
+-- then goes on after your choice for a while (the watch on the recent rolls button, its tooltip).
+ns.TEST_LATE = 4
 
 function ns.RunTest(count)
   count = math.max(1, math.min(ns.MAX_TEST_ROLLS, math.floor(tonumber(count) or 1)))
@@ -1043,7 +1064,9 @@ function ns.RunTest(count)
     ns.OnDropChanged(d)
 
     local choices = CHOICES[(i - 1) % #CHOICES + 1]
-    for j, c in ipairs(CAST) do
+    f.late = { CAST[#CAST][1], choices[#CAST] }
+    for j = 1, #CAST - 1 do
+      local c = CAST[j]
       C_Timer.After(delay + 0.6 * j, function()
         if f.drop ~= d or f.resolved then return end -- a newer test took the frame
         RC:SetRoll(d, c[1], nil, choices[j])

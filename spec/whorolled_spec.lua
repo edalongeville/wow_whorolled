@@ -169,9 +169,21 @@ describe("history and commands", function()
     f.buttons[1]._scripts.OnClick(f.buttons[1]) -- Need
     local r = rollsByName(d)
     assert.are.equal("need", r.Panda.state)
+    assert.is_nil(d.winner) -- the slow player has not chosen yet
+    H.runTimers()
     assert.is_truthy(d.winner)
     assert.is_true(r[d.winner].winner)
     assert.are.equal("need", r[d.winner].state)
+  end)
+
+  it("keeps the roll going for a few seconds after your choice: the last player is slow", function()
+    env.SlashCmdList.WHOROLLED("test")
+    H.runTimers()
+    H.timers = {}
+    ns.TestChoose(ns.testFrames[1], "greed")
+    assert.are.equal(1, #H.timers)
+    assert.are.equal(ns.TEST_LATE, H.timers[1][1])
+    assert.are.equal("pending", rollsByName(ns.testFrames[1].drop).Dorn.state)
   end)
 
   it("ignores a second click", function()
@@ -470,6 +482,7 @@ describe("test roll window", function()
     local need = f.buttons[1]
     assert.has_no.errors(function() need._scripts.OnClick(need) end) -- no real roll
     assert.are.equal("need", rollsByName(f.drop).Panda.state)
+    H.runTimers() -- the slow player chooses
     assert.is_truthy(f.drop.winner)
     assert.matches("gagne", ns.bars[f].text:GetText(), 1, true)
   end)
@@ -501,17 +514,22 @@ describe("bar under each roll", function()
 
   it("counts the choices with the roll icons", function()
     env.SlashCmdList.WHOROLLED("test")
-    H.runTimers() -- roll 1: Arwyn pass, Brogar pass, Célia need, Dorn greed
+    H.runTimers() -- roll 1: Arwyn pass, Brogar pass, Célia need (Dorn waits for you)
     local text = bar().text:GetText()
     assert.matches(ns.STATE_ICON.need .. " 1", text, 1, true)
-    assert.matches(ns.STATE_ICON.greed .. " 1", text, 1, true)
+    assert.matches(ns.STATE_ICON.greed .. " 0", text, 1, true)
     assert.matches(ns.STATE_ICON.pass .. " 2", text, 1, true)
+    ns.TestChoose(ns.testFrames[1], "pass")
+    H.runTimers() -- Dorn: greed
+    text = bar().text:GetText()
+    assert.matches("Célia", text, 1, true) -- decided
   end)
 
   it("shows the winner, their roll and their choice", function()
     env.SlashCmdList.WHOROLLED("test")
     H.runTimers()
     ns.TestChoose(ns.testFrames[1], "pass")
+    H.runTimers()
     local d = ns.testFrames[1].drop
     local text = bar().text:GetText()
     assert.matches("Célia", text, 1, true)
@@ -523,6 +541,7 @@ describe("bar under each roll", function()
     env.SlashCmdList.WHOROLLED("test 3")
     H.runTimers()
     ns.TestChoose(ns.testFrames[3], "pass")
+    H.runTimers()
     assert.matches("Tout le monde a passé", bar(3).text:GetText(), 1, true)
   end)
 
@@ -561,7 +580,7 @@ describe("bar under each roll", function()
     H.runTimers()
     local b = bar()
     assert.is_true(b.list:IsShown())
-    assert.are.equal(5, b.list.shownEntries) -- 4 players + you still choosing
+    assert.are.equal(4, b.list.shownEntries) -- 3 players + "still choosing: 2" (you and the slow one)
     b._scripts.OnClick(b)
     assert.is_false(b.list:IsShown())
     b._scripts.OnClick(b)
@@ -591,7 +610,7 @@ describe("bar under each roll", function()
     local b = bar()
     assert.are.equal(1, b.list.shownEntries) -- everyone still choosing
     H.runTimers()
-    assert.are.equal(5, b.list.shownEntries)
+    assert.are.equal(4, b.list.shownEntries)
   end)
 
   it("leaves room for the bar between stacked test rolls", function()
@@ -816,6 +835,7 @@ describe("list of recent rolls", function()
   local function finish(i)
     H.runTimers()
     ns.TestChoose(ns.testFrames[i or 1], "pass")
+    H.runTimers() -- the slow player chooses after you
   end
 
   it("puts a closed button on screen, without a badge", function()
@@ -830,6 +850,7 @@ describe("list of recent rolls", function()
     assert.are.equal(1, ns.UnreadCount())
     assert.are.equal("1", btn().badge.text:GetText())
     ns.TestChoose(ns.testFrames[2], "pass")
+    H.runTimers()
     assert.are.equal("2", btn().badge.text:GetText())
     btn()._scripts.OnClick(btn())
     assert.is_true(ns.feedList():IsShown())
@@ -959,8 +980,8 @@ describe("list of recent rolls", function()
     b._scripts.OnEnter(b)
     assert.is_true(b.tooltipShown)
     b._scripts.OnLeave(b)
-    H.runTimers() -- the others choose: the roll is over
-    ns.TestTimeout(ns.testFrames[1])
+    H.runTimers() -- the slow player chooses 4 s after you: the roll is over
+    assert.is_truthy(ns.testFrames[1].drop.winner or ns.testFrames[1].drop.allPassed)
     assert.is_false(b.watch:IsShown())
     b._scripts.OnEnter(b)
     assert.is_false(b.tooltipShown)
