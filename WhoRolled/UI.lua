@@ -9,6 +9,7 @@ local STATE_COLOR = {
 }
 local STATE_SEQ = { "need", "transmog", "greed", "pass", "pending" }
 local WIN_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t"
+ns.STATE_LABEL, ns.STATE_COLOR, ns.STATE_SEQ, ns.WIN_ICON = STATE_LABEL, STATE_COLOR, STATE_SEQ, WIN_ICON
 -- The game's own roll button icons (no icon for transmog: its colored label is used)
 local STATE_ICON = {
   need = "|TInterface\\Buttons\\UI-GroupLoot-Dice-Up:14:14|t",
@@ -56,15 +57,18 @@ local function ApplyBackdrop(f)
 end
 
 local BACKDROP_TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
+-- shared with the list of recent rolls (Feed.lua)
+ns.Colored, ns.SortedRolls = Colored, SortedRolls
+ns.ApplyBackdrop, ns.BACKDROP_TEMPLATE = ApplyBackdrop, BACKDROP_TEMPLATE
 
 ---------------------------------------------------------------------------
 -- A bar under each roll frame (the game's frame itself is left as it is):
 --  1. the roll appears:      "5 joueurs choisissent"
 --  2. players choose:        <need> 2  <greed> 1  <pass> 1
 --  3. the roll is decided:   "Garzak gagne 87 <need>" (or "tout le monde a passé")
---  4. it goes away a few seconds later (option "resultTime").
--- The bar is not a child of the roll frame: when the game hides the roll frame (you chose, or
--- the roll ended), the bar stays where it was until the result has been shown.
+--  4. it goes away with the roll frame (or RESULT_TIME seconds later if the frame stays up).
+-- The bar leaves with the roll frame when the game hides it (you chose, or the roll ended): the
+-- roll goes on in the list of recent rolls (Feed.lua).
 -- A click on the bar shows, to its right, who chose what.
 ---------------------------------------------------------------------------
 local ROW_H = 14
@@ -72,7 +76,7 @@ local PAD = 6
 local LIST_W = 176
 local MAX_ROWS = 25     -- detail list: past that, the rest is summed up as "+N"
 local BAR_H = 20
-local SAFETY_HIDE = 120 -- a bar whose roll never gets a result goes away after this
+local RESULT_TIME = 10  -- a decided roll whose frame stays up: the bar goes away after this
 local bars = {}         -- [rollFrame] = bar, reused for each roll the frame shows
 local hooked = {}       -- [rollFrame] = true
 
@@ -253,6 +257,7 @@ end
 local function Finished(d)
   return d ~= nil and (d.winner ~= nil or d.allPassed == true)
 end
+ns.Finished = Finished
 
 local function UpdateBar(bar)
   local d = bar.drop
@@ -261,7 +266,7 @@ local function UpdateBar(bar)
   ns.ApplyList(bar)
   if Finished(d) and not bar.finished then
     bar.finished = true
-    ScheduleHide(bar, WhoRolledDB.settings.resultTime)
+    ScheduleHide(bar, RESULT_TIME)
   end
 end
 
@@ -269,25 +274,13 @@ local function Attach(bar, f)
   bar:ClearAllPoints()
   bar:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
   bar:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -2)
-  bar.attached = f
 end
 
--- The roll frame went away: the bar stays where it is, on its own.
-local function Detach(bar)
-  local left, top, width = bar:GetLeft(), bar:GetTop(), bar:GetWidth()
-  if left and top then
-    bar:ClearAllPoints()
-    bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-    if width then bar:SetWidth(width) end
-  end
-  bar.attached = nil
-end
-
+-- The bar leaves with the game's roll frame; the roll carries on in the list of recent rolls.
 local function OnRollFrameHidden(f)
   local bar = bars[f]
-  if not bar or not bar:IsShown() then return end
-  Detach(bar)
-  if not Finished(bar.drop) then ScheduleHide(bar, SAFETY_HIDE) end
+  if bar and bar:IsShown() then HideBar(bar) end
+  if ns.FeedRefresh then ns.FeedRefresh() end
 end
 
 -- f shows the roll d (nil while no data has arrived for it).
@@ -633,6 +626,21 @@ function ns.OnDropChanged(d)
     end
   end
   ns.RenderHistory()
+  if ns.FeedOnDropChanged then ns.FeedOnDropChanged(d) end
+end
+
+-- Is the roll d still in one of the roll windows on screen (the game's or a test one)?
+function ns.DropOnScreen(d)
+  for _, f in ipairs(testFrames) do
+    if f.drop == d and f:IsShown() then return true end
+  end
+  for _, f in ipairs(RollWindows()) do
+    if f:IsShown() then
+      local ok, id = pcall(function() return f.rollID end)
+      if ok and id and RC:DropForRoll(id) == d then return true end
+    end
+  end
+  return false
 end
 
 ---------------------------------------------------------------------------
@@ -724,7 +732,7 @@ local function TestItemLink(item)
   return ("|c%s|Hitem:%d::::::::1:::::::|h[%s]|h|r"):format(hex, item[1], item[2])
 end
 
-local function TestItemIcon(itemID)
+local function ItemIcon(itemID)
   local getters = { C_Item and C_Item.GetItemIconByID, GetItemIcon }
   for i = 1, 2 do
     local get = getters[i]
@@ -735,6 +743,7 @@ local function TestItemIcon(itemID)
   end
   return "Interface\\Icons\\INV_Misc_QuestionMark"
 end
+ns.ItemIcon = ItemIcon
 
 local TestChoose -- defined below
 
@@ -869,7 +878,10 @@ local function GetTestFrame(i)
     if left <= 0 then ns.TestTimeout(self) end
   end)
   -- a finished roll leaves: the ones above slide down into the free slots
-  f:HookScript("OnHide", function() if not restacking then ns.RestackTests() end end)
+  f:HookScript("OnHide", function()
+    if not restacking then ns.RestackTests() end
+    if ns.FeedRefresh then ns.FeedRefresh() end
+  end)
 
   testFrames[i] = f
   return f
@@ -879,7 +891,7 @@ end
 -- in the colour of its quality, like the game's.
 local function ShowTestItem(f, item, link)
   f.link = link
-  f.iconTex:SetTexture(TestItemIcon(item[1]))
+  f.iconTex:SetTexture(ItemIcon(item[1]))
   local r, g, b = QualityColor(item[3])
   f.name:SetText(link:match("|h%[(.-)%]|h") or item[2])
   f.name:SetTextColor(r, g, b)
@@ -921,8 +933,7 @@ local function Resolve(f)
   end
   ns.OnDropChanged(d)
   -- leaves with its bar, so the slot frees up all at once
-  local linger = WhoRolledDB.settings.attach and WhoRolledDB.settings.resultTime or TEST_LINGER
-  C_Timer.After(linger, function()
+  C_Timer.After(TEST_LINGER, function()
     if f.drop == d then f:Hide() end
   end)
 end
@@ -935,12 +946,29 @@ local function ResolveIfDone(f)
 end
 
 -- Your choice on a test roll: the buttons work like the real ones.
+-- The slow player of a test roll chooses now (see RunTest).
+local function LateChoice(f)
+  local late = f.late
+  if not late or f.resolved then return end
+  f.late = nil
+  RC:SetRoll(f.drop, late[1], nil, late[2])
+  ns.OnDropChanged(f.drop)
+end
+
 TestChoose = function(f, choice)
   if f.resolved or f.mine then return end
   f.mine = choice
   SetButtonsEnabled(f, false)
   RC:SetRoll(f.drop, UnitName("player"), nil, choice)
   ns.OnDropChanged(f.drop)
+  if f.late then
+    local d = f.drop
+    C_Timer.After(ns.TEST_LATE, function()
+      if f.drop ~= d then return end
+      LateChoice(f)
+      ResolveIfDone(f)
+    end)
+  end
   ResolveIfDone(f)
 end
 ns.TestChoose = TestChoose
@@ -952,6 +980,7 @@ function ns.TestTimeout(f)
     f.mine = "pass"
     RC:SetRoll(f.drop, UnitName("player"), nil, "pass")
   end
+  LateChoice(f)
   Resolve(f)
 end
 
@@ -966,6 +995,9 @@ local CHOICES = {
 }
 
 local testRun = 0
+-- The last fake player chooses this long after you, like a slow player in a real group: the roll
+-- then goes on after your choice for a while (the watch on the recent rolls button, its tooltip).
+ns.TEST_LATE = 4
 
 function ns.RunTest(count)
   count = math.max(1, math.min(ns.MAX_TEST_ROLLS, math.floor(tonumber(count) or 1)))
@@ -1011,7 +1043,9 @@ function ns.RunTest(count)
     ns.OnDropChanged(d)
 
     local choices = CHOICES[(i - 1) % #CHOICES + 1]
-    for j, c in ipairs(CAST) do
+    f.late = { CAST[#CAST][1], choices[#CAST] }
+    for j = 1, #CAST - 1 do
+      local c = CAST[j]
       C_Timer.After(delay + 0.6 * j, function()
         if f.drop ~= d or f.resolved then return end -- a newer test took the frame
         RC:SetRoll(d, c[1], nil, choices[j])

@@ -9,9 +9,15 @@ local DEFAULTS = {
   debug = false,
   attach = true,
   listAlways = true,
-  resultTime = 10, -- seconds the bar shows the result
   source = "auto", -- "auto" | "api" | "chat"
   advice = true,
+  -- list of recent rolls (Feed.lua)
+  feed = true,
+  feedOpen = false,
+  feedSize = 20,  -- rolls kept in the list
+  feedVisible = 5, -- boxes shown at once (the scroll bar goes through the rest)
+  feedV = "auto", -- the list opens "up" / "down" / "auto" (from where the button is)
+  feedH = "auto", -- and "left" / "right" / "auto"
 }
 
 -- Display order of choices (lower first)
@@ -310,6 +316,7 @@ local function OnEvent(self, event, ...)
     for k, v in pairs(DEFAULTS) do
       if WhoRolledDB.settings[k] == nil then WhoRolledDB.settings[k] = v end
     end
+    WhoRolledDB.settings.resultTime = nil -- an old setting (the bar now leaves with the roll window)
     for _, d in ipairs(WhoRolledDB.history) do
       d.rollID = nil -- roll IDs don't survive a reload
       self.index[d.key] = d
@@ -320,6 +327,7 @@ local function OnEvent(self, event, ...)
     BuildStateMap()
     BuildChatPatterns()
     if ns.ApplyRollPosition then ns.ApplyRollPosition() end
+    if ns.InitFeed then ns.InitFeed() end
     if ns.BuildOptions then ns.BuildOptions() end
     self:RegisterEvent("START_LOOT_ROLL")
     self:RegisterEvent("CANCEL_LOOT_ROLL")
@@ -395,9 +403,6 @@ function ns.SetAttach(v)
   ns.RefreshRollFrames()
 end
 
-function ns.SetResultTime(n)
-  WhoRolledDB.settings.resultTime = n
-end
 
 function ns.SetSource(v)
   WhoRolledDB.settings.source = v
@@ -420,6 +425,7 @@ function ns.ClearHistory()
   wipe(RC.index)
   Print(L.CLEARED)
   ns.RenderHistory()
+  if ns.FeedRefresh then ns.FeedRefresh() end
 end
 
 -- Opened from the game's add-on menu (the numbered icon by the minimap): `## AddonCompartmentFunc`
@@ -446,6 +452,9 @@ SlashCmdList.WHOROLLED = function(msg)
     ns.OpenOptions()
   elseif cmd == "history" then
     ns.ToggleHistory()
+  elseif cmd == "feed" or cmd == "list" then
+    if not s.feed then ns.SetFeed(true) end
+    ns.ToggleFeed()
   elseif cmd == "test" then
     ns.RunTest(tonumber(arg))
   elseif cmd == "debug" then
@@ -464,6 +473,12 @@ SlashCmdList.WHOROLLED = function(msg)
     else
       Print(L.SOURCE:format(s.source, RC:UseAPI() and "api" or "chat"))
     end
+  elseif cmd == "positions" or cmd == "pos" then
+    local function fmt(p)
+      if not p then return L.POS_DEFAULT end
+      return ("{ %q, %q, %d, %d }"):format(p[1], p[2], math.floor(p[3] + 0.5), math.floor(p[4] + 0.5))
+    end
+    Print(L.POSITIONS:format(fmt(s.rollPos), fmt(s.feedPos)))
   elseif cmd == "windows" then
     ns.DescribeWindows(Print)
   elseif cmd == "advice" then

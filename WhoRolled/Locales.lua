@@ -30,7 +30,6 @@ L.OPT_INTRO = "Shows who chose Need, Greed or Pass on each loot roll. Also in th
 L.OPT_DISPLAY = "Display"
 L.OPT_ATTACH = "Show a bar under each loot roll (click it to see who chose what)"
 L.OPT_LIST_ALWAYS = "Always show who chose what, beside the bar (click the bar to hide it)"
-L.OPT_RESULT_TIME = "Show the result for"
 L.CHOOSING_ONE = "1 player is choosing"
 L.CHOOSING = "%d players are choosing"
 L.WINS = "%s wins %s"
@@ -120,9 +119,38 @@ L.SPEC_DEMONOLOGY = "Demonology"
 L.SPEC_DESTRUCTION = "Destruction"
 L.SPEC_BALANCE = "Balance"
 L.SPEC_FERAL = "Feral"
+L.FEED_TITLE = "Recent rolls"
+L.FEED_HISTORY = "History"
+L.FEED_CLEAR = "Clear"
+L.FEED_EMPTY = "No recent rolls."
+L.FEED_IN_PROGRESS = "In progress"
+L.FEED_PENDING = "%d still choosing"
+L.FEED_NO_RESULT = "No known result"
+L.FEED_TT_TITLE = "Rolls in progress"
+L.FEED_MORE_PLAYERS = "+%d more"
+L.FEED_SPEC_PROMPT = "Choose your spec to get a Need / Greed recommendation on each roll:"
+L.FEED_SPEC_CLICK = "Click to change"
+L.POSITIONS = "Positions (send them to whoever sets the defaults): loot rolls %s; recent rolls button %s"
+L.POS_DEFAULT = "default"
+L.FEED_OPT_TITLE = "Recent rolls"
+L.FEED_OPT_INTRO = "A button on screen that opens the list of the last loot rolls: who chose what, who won. "
+  .. "Click it to open or close the list, shift + drag it to move it. The red badge counts the new results; "
+  .. "a watch means a roll you have chosen on is still going on: hover the button to see it."
+L.FEED_OPT_ENABLE = "Show the recent rolls button"
+L.FEED_OPT_SIZE = "Rolls kept in the list"
+L.FEED_OPT_VISIBLE = "Rolls shown at once"
+L.FEED_OPT_V = "Opens: %s"
+L.FEED_OPT_H = "Extends: %s"
+L.FEED_OPT_RESET = "Reset the button position"
+L.FEED_DIR_AUTO = "automatic"
+L.FEED_DIR_UP = "upwards"
+L.FEED_DIR_DOWN = "downwards"
+L.FEED_DIR_LEFT = "to the left"
+L.FEED_DIR_RIGHT = "to the right"
 L.HELP = {
   "/whorolled – open the options",
   "/whorolled history – show or hide the history",
+  "/whorolled feed – open or close the list of recent rolls",
   "/whorolled move – move the loot roll frames",
   "/whorolled reset – give the loot roll position back to the game",
   "/whorolled test [1-10] – play fake rolls (one by default) to check the display",
@@ -130,6 +158,7 @@ L.HELP = {
   "/whorolled spec [n] – list or choose this character's spec (for the recommendation)",
   "/whorolled advice [item] – explain the Need / Greed recommendation for an item",
   "/whorolled source auto|api|chat – where roll data comes from",
+  "/whorolled positions – print where the loot rolls and the recent rolls button are",
   "/whorolled status – show diagnostic info",
   "/whorolled windows – show what the addon sees of the game's roll windows",
   "/whorolled debug – toggle debug messages",
@@ -208,7 +237,6 @@ if GetLocale() == "frFR" then
   L.OPT_DISPLAY = "Affichage"
   L.OPT_ATTACH = "Afficher une barre sous chaque jet de butin (cliquer dessus pour voir qui a choisi quoi)"
   L.OPT_LIST_ALWAYS = "Toujours afficher qui a choisi quoi, à côté de la barre (cliquer sur la barre pour la masquer)"
-  L.OPT_RESULT_TIME = "Afficher le résultat pendant"
   L.CHOOSING_ONE = "1 joueur choisit"
   L.CHOOSING = "%d joueurs choisissent"
   L.WINS = "%s gagne %s"
@@ -248,9 +276,38 @@ if GetLocale() == "frFR" then
   L.OPT_DEBUG = "Afficher les messages de débogage dans le chat"
   L.OPT_UNAVAILABLE = "Le panneau d'options n'est pas disponible sur ce client : utilisez /whorolled help"
   L.OPT_COMBAT = "Impossible d'ouvrir les options (en combat ?) : réessayez hors combat"
+  L.FEED_TITLE = "Derniers jets"
+  L.FEED_HISTORY = "Historique"
+  L.FEED_CLEAR = "Vider"
+  L.FEED_EMPTY = "Aucun jet récent."
+  L.FEED_IN_PROGRESS = "En cours"
+  L.FEED_PENDING = "%d en attente"
+  L.FEED_NO_RESULT = "Résultat inconnu"
+  L.FEED_TT_TITLE = "Jets en cours"
+  L.FEED_MORE_PLAYERS = "+%d autres"
+  L.FEED_SPEC_PROMPT = "Choisissez votre spécialisation pour avoir une recommandation Besoin / Cupidité sur chaque jet :"
+  L.FEED_SPEC_CLICK = "Clic pour changer"
+  L.POSITIONS = "Positions : jets de butin %s ; bouton des derniers jets %s"
+  L.POS_DEFAULT = "par défaut"
+  L.FEED_OPT_TITLE = "Derniers jets"
+  L.FEED_OPT_INTRO = "Un bouton à l'écran qui ouvre la liste des derniers jets de butin : qui a choisi quoi, qui a gagné. "
+    .. "Cliquez pour ouvrir ou fermer la liste, Maj + glisser pour le déplacer. La pastille rouge compte les nouveaux "
+    .. "résultats ; une montre indique un jet encore en cours où vous avez choisi : survolez le bouton pour le voir."
+  L.FEED_OPT_ENABLE = "Afficher le bouton des derniers jets"
+  L.FEED_OPT_SIZE = "Jets gardés dans la liste"
+  L.FEED_OPT_VISIBLE = "Jets affichés à la fois"
+  L.FEED_OPT_V = "Ouverture : %s"
+  L.FEED_OPT_H = "Côté : %s"
+  L.FEED_OPT_RESET = "Position du bouton par défaut"
+  L.FEED_DIR_AUTO = "automatique"
+  L.FEED_DIR_UP = "vers le haut"
+  L.FEED_DIR_DOWN = "vers le bas"
+  L.FEED_DIR_LEFT = "vers la gauche"
+  L.FEED_DIR_RIGHT = "vers la droite"
   L.HELP = {
     "/whorolled – ouvrir les options",
     "/whorolled history – afficher ou masquer l'historique",
+    "/whorolled feed – ouvrir ou fermer la liste des derniers jets",
     "/whorolled move – déplacer les jets de butin",
     "/whorolled reset – rendre la position des jets de butin au jeu",
     "/whorolled test [1-10] – simuler des jets (un par défaut) pour vérifier l'affichage",
@@ -258,6 +315,7 @@ if GetLocale() == "frFR" then
     "/whorolled spec [n] – lister ou choisir la spécialisation de ce personnage (pour la recommandation)",
     "/whorolled advice [objet] – expliquer la recommandation Besoin / Cupidité pour un objet",
     "/whorolled source auto|api|chat – origine des données de jets",
+    "/whorolled positions – afficher la position des jets de butin et du bouton des derniers jets",
     "/whorolled status – informations de diagnostic",
     "/whorolled debug – activer/désactiver le débogage",
     "/whorolled clear – effacer l'historique",

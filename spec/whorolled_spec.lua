@@ -169,9 +169,21 @@ describe("history and commands", function()
     f.buttons[1]._scripts.OnClick(f.buttons[1]) -- Need
     local r = rollsByName(d)
     assert.are.equal("need", r.Panda.state)
+    assert.is_nil(d.winner) -- the slow player has not chosen yet
+    H.runTimers()
     assert.is_truthy(d.winner)
     assert.is_true(r[d.winner].winner)
     assert.are.equal("need", r[d.winner].state)
+  end)
+
+  it("keeps the roll going for a few seconds after your choice: the last player is slow", function()
+    env.SlashCmdList.WHOROLLED("test")
+    H.runTimers()
+    H.timers = {}
+    ns.TestChoose(ns.testFrames[1], "greed")
+    assert.are.equal(1, #H.timers)
+    assert.are.equal(ns.TEST_LATE, H.timers[1][1])
+    assert.are.equal("pending", rollsByName(ns.testFrames[1].drop).Dorn.state)
   end)
 
   it("ignores a second click", function()
@@ -352,7 +364,8 @@ describe("options panel", function()
     env.WhoRolledDB.settings.source = "chat"
     ns.OpenOptions()
     local b = boxes()
-    assert.are.equal(10, #b) -- 6 on the main page, 4 on the recommendation page (toggle + 3 specs)
+    -- 6 on the main page, 4 on the recommendation page (toggle + 3 specs), 1 on the recent rolls page
+    assert.are.equal(11, #b)
     assert.is_false(b[1]:GetChecked())
     assert.is_true(b[2]:GetChecked()) -- the list beside the bar is always shown by default
     assert.is_false(b[3]:GetChecked())
@@ -376,17 +389,18 @@ describe("options panel", function()
   it("trims the history from the slider", function()
     for i = 1, 120 do ns.RC:NewDrop("k" .. i, LINK) end
     ns.OpenOptions()
-    local slider = H.widgets("OptionsSliderTemplate")[2] -- 1: result time, 2: history
+    local slider = H.widgets("OptionsSliderTemplate")[1] -- the history
     slider:SetValue(52) -- snapped to 50
     assert.are.equal(50, env.WhoRolledDB.settings.maxHistory)
     assert.are.equal(50, #env.WhoRolledDB.history)
   end)
 
-  it("sets how long the result stays", function()
+  it("no longer has a setting for how long the result stays", function()
     ns.OpenOptions()
-    local slider = H.widgets("OptionsSliderTemplate")[1]
-    slider:SetValue(25.4)
-    assert.are.equal(25, env.WhoRolledDB.settings.resultTime)
+    for _, slider in ipairs(H.widgets("OptionsSliderTemplate")) do
+      slider:SetValue(25)
+    end
+    assert.is_nil(env.WhoRolledDB.settings.resultTime)
   end)
 
   it("move button unlocks then locks the anchor", function()
@@ -469,6 +483,7 @@ describe("test roll window", function()
     local need = f.buttons[1]
     assert.has_no.errors(function() need._scripts.OnClick(need) end) -- no real roll
     assert.are.equal("need", rollsByName(f.drop).Panda.state)
+    H.runTimers() -- the slow player chooses
     assert.is_truthy(f.drop.winner)
     assert.matches("gagne", ns.bars[f].text:GetText(), 1, true)
   end)
@@ -500,17 +515,22 @@ describe("bar under each roll", function()
 
   it("counts the choices with the roll icons", function()
     env.SlashCmdList.WHOROLLED("test")
-    H.runTimers() -- roll 1: Arwyn pass, Brogar pass, Célia need, Dorn greed
+    H.runTimers() -- roll 1: Arwyn pass, Brogar pass, Célia need (Dorn waits for you)
     local text = bar().text:GetText()
     assert.matches(ns.STATE_ICON.need .. " 1", text, 1, true)
-    assert.matches(ns.STATE_ICON.greed .. " 1", text, 1, true)
+    assert.matches(ns.STATE_ICON.greed .. " 0", text, 1, true)
     assert.matches(ns.STATE_ICON.pass .. " 2", text, 1, true)
+    ns.TestChoose(ns.testFrames[1], "pass")
+    H.runTimers() -- Dorn: greed
+    text = bar().text:GetText()
+    assert.matches("Célia", text, 1, true) -- decided
   end)
 
   it("shows the winner, their roll and their choice", function()
     env.SlashCmdList.WHOROLLED("test")
     H.runTimers()
     ns.TestChoose(ns.testFrames[1], "pass")
+    H.runTimers()
     local d = ns.testFrames[1].drop
     local text = bar().text:GetText()
     assert.matches("Célia", text, 1, true)
@@ -522,24 +542,37 @@ describe("bar under each roll", function()
     env.SlashCmdList.WHOROLLED("test 3")
     H.runTimers()
     ns.TestChoose(ns.testFrames[3], "pass")
+    H.runTimers()
     assert.matches("Tout le monde a passé", bar(3).text:GetText(), 1, true)
   end)
 
-  it("stays when the roll frame goes away, and hides after the result time", function()
-    env.WhoRolledDB.settings.resultTime = 7
+  it("leaves with the roll frame when the list of recent rolls is on", function()
     env.SlashCmdList.WHOROLLED("test")
     local f = ns.testFrames[1]
-    f:Hide()
-    f._scripts.OnHide(f) -- the game hides the roll frame when you choose
     assert.is_true(bar():IsShown())
-    assert.are.equal(env.UIParent, select(2, bar():GetPoint(1))) -- detached, in place
+    f:Hide() -- the game hides the roll frame when everyone has chosen
+    assert.is_false(bar():IsShown())
+    assert.is_false(bar().list:IsShown())
+  end)
+
+  it("leaves with the roll frame with the list of recent rolls turned off too", function()
+    ns.SetFeed(false)
+    env.SlashCmdList.WHOROLLED("test")
+    ns.testFrames[1]:Hide()
+    assert.is_false(bar():IsShown())
+  end)
+
+  it("goes away 10 s after the result when the roll frame stays up", function()
+    env.SlashCmdList.WHOROLLED("test")
+    local f = ns.testFrames[1]
+    H.runTimers()
     H.timers = {}
-    ns.TestChoose(f, "pass") -- others have not chosen yet
-    for _, c in ipairs({ "Arwyn", "Brogar", "Célia", "Dorn" }) do ns.RC:SetRoll(f.drop, c, nil, "pass") end
-    ns.TestTimeout(f) -- result: everyone passed
+    ns.TestChoose(f, "pass")
+    ns.TestTimeout(f) -- decided now, the frame still up
     local delays = {}
     for _, t in ipairs(H.timers) do delays[t[1]] = true end
-    assert.is_true(delays[7])
+    assert.is_true(delays[10])
+    assert.is_true(bar():IsShown())
     H.runTimers()
     assert.is_false(bar():IsShown())
   end)
@@ -549,7 +582,7 @@ describe("bar under each roll", function()
     H.runTimers()
     local b = bar()
     assert.is_true(b.list:IsShown())
-    assert.are.equal(5, b.list.shownEntries) -- 4 players + you still choosing
+    assert.are.equal(4, b.list.shownEntries) -- 3 players + "still choosing: 2" (you and the slow one)
     b._scripts.OnClick(b)
     assert.is_false(b.list:IsShown())
     b._scripts.OnClick(b)
@@ -579,7 +612,7 @@ describe("bar under each roll", function()
     local b = bar()
     assert.are.equal(1, b.list.shownEntries) -- everyone still choosing
     H.runTimers()
-    assert.are.equal(5, b.list.shownEntries)
+    assert.are.equal(4, b.list.shownEntries)
   end)
 
   it("leaves room for the bar between stacked test rolls", function()
@@ -783,5 +816,407 @@ describe("windows diagnostic", function()
     assert.matches("1 roll window", out, 1, true)
     assert.matches("rollID=3", out, 1, true)
     assert.is_truthy(ns)
+  end)
+end)
+
+describe("list of recent rolls", function()
+  local ns, env
+  before_each(function()
+    ns, env = H.load()
+    env.UIParent._width, env.UIParent._height = 1600, 1000
+    ns.SetSpec(1) -- no "choose your spec" box (tested on its own)
+  end)
+
+  local function btn() return ns.feedButton() end
+  -- the button (36 px) centred on x, y
+  local function at(x, y)
+    local b = btn()
+    b.GetLeft, b.GetRight = function() return x - 18 end, function() return x + 18 end
+    b.GetBottom, b.GetTop = function() return y - 18 end, function() return y + 18 end
+  end
+  -- plays test roll i to its end: the others choose, you pass
+  local function finish(i)
+    H.runTimers()
+    ns.TestChoose(ns.testFrames[i or 1], "pass")
+    H.runTimers() -- the slow player chooses after you
+  end
+
+  it("puts a closed button on screen, without a badge", function()
+    assert.is_true(btn():IsShown())
+    assert.is_false(btn().badge:IsShown())
+    assert.is_nil(ns.feedList())
+  end)
+
+  it("counts the results that came in while closed, until the list is opened", function()
+    env.SlashCmdList.WHOROLLED("test 2")
+    finish(1)
+    assert.are.equal(1, ns.UnreadCount())
+    assert.are.equal("1", btn().badge.text:GetText())
+    ns.TestChoose(ns.testFrames[2], "pass")
+    H.runTimers()
+    assert.are.equal("2", btn().badge.text:GetText())
+    btn()._scripts.OnClick(btn())
+    assert.is_true(ns.feedList():IsShown())
+    assert.are.equal(0, ns.UnreadCount())
+    assert.is_false(btn().badge:IsShown())
+  end)
+
+  it("does not count a result that comes in while the list is open", function()
+    ns.SetFeedOpen(true)
+    env.SlashCmdList.WHOROLLED("test")
+    finish()
+    assert.are.equal(0, ns.UnreadCount())
+  end)
+
+  it("shows 99+ past 99", function()
+    for i = 1, 120 do
+      local d = ns.RC:NewDrop("k" .. i, LINK)
+      d.winner = "Zed"
+      ns.FeedOnDropChanged(d)
+    end
+    assert.are.equal("99+", btn().badge.text:GetText())
+  end)
+
+  it("shows one box per item: the winner, then one line per player with their choice's icon", function()
+    env.SlashCmdList.WHOROLLED("test")
+    finish() -- Arwyn pass, Brogar pass, Célia need, Dorn greed, you pass
+    ns.SetFeedOpen(true)
+    local e = ns.feedEntries[1]
+    assert.are.equal(ns.testFrames[1].drop, e.drop)
+    assert.matches("Célia", e.result:GetText(), 1, true)
+    assert.are.equal(5, e.lineCount) -- one per player
+    local first = e.groups[1].name:GetText() -- the winner first
+    assert.are.equal(1, first:find(ns.STATE_ICON.need, 1, true))
+    assert.matches("Célia", first, 1, true)
+    assert.are.equal(tostring(rollsByName(e.drop)["Célia"].roll), e.groups[1].roll:GetText())
+    assert.are.equal(1, e.groups[2].name:GetText():find(ns.STATE_ICON.greed, 1, true))
+    assert.matches("Dorn", e.groups[2].name:GetText(), 1, true)
+    for k = 3, 5 do assert.are.equal(1, e.groups[k].name:GetText():find(ns.STATE_ICON.pass, 1, true)) end
+  end)
+
+  it("says a roll is in progress and how many are still choosing", function()
+    env.SlashCmdList.WHOROLLED("test")
+    local result = ns.FeedLines(ns.testFrames[1].drop)
+    assert.matches("En cours", result, 1, true)
+    assert.matches("5 en attente", result, 1, true)
+  end)
+
+  it("puts the newest roll on top, whichever way the list opens", function()
+    for i = 1, 3 do ns.RC:NewDrop("k" .. i, LINK) end
+    local h = env.WhoRolledDB.history
+    at(1500, 900) -- top right
+    ns.SetFeedOpen(true)
+    assert.are.same({ "down", "left" }, { ns.FeedDirections() })
+    assert.are.equal(h[3], ns.feedList().shownDrops[1])
+    at(100, 100) -- bottom left
+    ns.FeedRefresh()
+    assert.are.same({ "up", "right" }, { ns.FeedDirections() })
+    assert.are.equal(h[3], ns.feedList().shownDrops[1])
+    local point, rel, relPoint = ns.feedList():GetPoint(1)
+    assert.are.same({ "BOTTOMLEFT", btn(), "TOPLEFT" }, { point, rel, relPoint })
+  end)
+
+  it("opens the way set in the options, wherever the button is (when there is room)", function()
+    at(100, 400) -- lower left: automatic would be up and right
+    assert.are.equal("up", ns.CycleFeedDirection("feedV"))
+    assert.are.equal("down", ns.CycleFeedDirection("feedV"))
+    assert.are.equal("left", ns.CycleFeedDirection("feedH"))
+    assert.are.same({ "down", "left" }, { ns.FeedDirections() })
+    assert.are.equal("right", ns.CycleFeedDirection("feedH"))
+    assert.are.equal("auto", ns.CycleFeedDirection("feedH"))
+  end)
+
+  it("keeps the last rolls only, as many as set", function()
+    for i = 1, 30 do ns.RC:NewDrop("k" .. i, LINK) end
+    assert.are.equal(20, #ns.FeedDrops())
+    ns.SetFeedSize(5)
+    assert.are.equal(5, #ns.FeedDrops())
+    assert.are.equal(env.WhoRolledDB.history[30], ns.FeedDrops()[1])
+  end)
+
+  it("Clear empties the list and closes it, but keeps the history", function()
+    for i = 1, 3 do ns.RC:NewDrop("k" .. i, LINK) end
+    ns.SetFeedOpen(true)
+    local clear = ns.feedList().clear
+    clear._scripts.OnClick(clear)
+    assert.is_false(ns.feedList():IsShown())
+    assert.is_false(env.WhoRolledDB.settings.feedOpen)
+    assert.are.equal(0, #ns.FeedDrops())
+    assert.are.equal(3, #env.WhoRolledDB.history)
+    ns.SetFeedOpen(true)
+    assert.are.equal(0, #ns.feedList().shownDrops)
+    assert.is_true(ns.feedList().empty:IsShown())
+    ns.RC:NewDrop("k4", LINK)
+    assert.are.equal(1, #ns.FeedDrops())
+  end)
+
+  it("moves with shift + drag only, saves the place, and the drag is not a click", function()
+    local b = btn()
+    b._scripts.OnMouseDown(b)
+    b._scripts.OnDragStart(b) -- no shift
+    b._scripts.OnDragStop(b)
+    assert.is_nil(env.WhoRolledDB.settings.feedPos)
+    b._scripts.OnClick(b)
+    assert.is_true(ns.feedList():IsShown()) -- a plain click toggles
+    env.IsShiftKeyDown = function() return true end
+    b._scripts.OnMouseDown(b)
+    b._scripts.OnDragStart(b)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 40, -60)
+    b._scripts.OnDragStop(b)
+    b._scripts.OnClick(b) -- the button released at the end of the drag
+    assert.are.same({ "TOPLEFT", "TOPLEFT", 40, -60 }, env.WhoRolledDB.settings.feedPos)
+    assert.is_true(ns.feedList():IsShown()) -- still open
+    ns.ResetFeedPosition()
+    assert.is_nil(env.WhoRolledDB.settings.feedPos)
+  end)
+
+  it("hovering does nothing, unless a roll goes on after your choice: then a watch and a tooltip", function()
+    local b = btn()
+    env.SlashCmdList.WHOROLLED("test")
+    b._scripts.OnEnter(b)
+    assert.is_falsy(b.tooltipShown) -- you have not chosen yet
+    assert.is_false(b.watch:IsShown())
+    ns.TestChoose(ns.testFrames[1], "need") -- the test window stays, the others still choose
+    assert.is_true(b.watch:IsShown())
+    b._scripts.OnEnter(b)
+    assert.is_true(b.tooltipShown)
+    b._scripts.OnLeave(b)
+    ns.testFrames[1]:Hide() -- the window gone: still shown
+    assert.is_true(b.watch:IsShown())
+    b._scripts.OnEnter(b)
+    assert.is_true(b.tooltipShown)
+    b._scripts.OnLeave(b)
+    H.runTimers() -- the slow player chooses 4 s after you: the roll is over
+    assert.is_truthy(ns.testFrames[1].drop.winner or ns.testFrames[1].drop.allPassed)
+    assert.is_false(b.watch:IsShown())
+    b._scripts.OnEnter(b)
+    assert.is_false(b.tooltipShown)
+  end)
+
+  it("/whorolled feed opens and closes the list", function()
+    env.SlashCmdList.WHOROLLED("feed")
+    assert.is_true(ns.feedList():IsShown())
+    assert.is_true(env.WhoRolledDB.settings.feedOpen)
+    env.SlashCmdList.WHOROLLED("feed")
+    assert.is_false(ns.feedList():IsShown())
+  end)
+
+  it("is turned off and on from its options page", function()
+    ns.OpenOptions()
+    local page = H.subcategories[2]
+    assert.are.equal("Derniers jets", page.name)
+    page.panel._scripts.OnShow(page.panel)
+    local cb = H.widgets("UICheckButtonTemplate")[11]
+    assert.is_true(cb:GetChecked())
+    cb:SetChecked(false)
+    cb._scripts.OnClick(cb)
+    assert.is_false(btn():IsShown())
+    assert.is_false(ns.FeedEnabled())
+    cb:SetChecked(true)
+    cb._scripts.OnClick(cb)
+    assert.is_true(btn():IsShown())
+  end)
+end)
+
+describe("list of recent rolls: layout", function()
+  local ns, env
+  before_each(function()
+    ns, env = H.load()
+    env.UIParent._width, env.UIParent._height = 1600, 1000
+    ns.SetSpec(1) -- no "choose your spec" box (tested on its own)
+  end)
+
+  local function btn() return ns.feedButton() end
+  local function at(x, y)
+    local b = btn()
+    b.GetLeft, b.GetRight = function() return x - 18 end, function() return x + 18 end
+    b.GetBottom, b.GetTop = function() return y - 18 end, function() return y + 18 end
+  end
+  local function drops(n) -- n rolls of a group of five
+    for i = 1, n do
+      local d = ns.RC:NewDrop("k" .. i, LINK)
+      for p = 1, 5 do ns.RC:SetRoll(d, "P" .. p, "MAGE", "pass") end
+    end
+  end
+
+  it("sits right of the loot roll windows until moved", function()
+    local point, rel, relPoint = btn():GetPoint(1)
+    assert.are.same({ "BOTTOMLEFT", env.WhoRolledRollAnchor, "BOTTOMRIGHT" }, { point, rel, relPoint })
+  end)
+
+  it("gives every box as many lines as the biggest group, 10 at most, then +N", function()
+    local small = ns.RC:NewDrop("a", LINK)
+    ns.RC:SetRoll(small, "Zed", "WARRIOR", "need", 50)
+    local big = ns.RC:NewDrop("b", LINK)
+    for i = 1, 4 do ns.RC:SetRoll(big, "P" .. i, "MAGE", "greed", i) end
+    ns.SetFeedOpen(true)
+    local e = ns.feedEntries
+    assert.are.equal(e[1]:GetHeight(), e[2]:GetHeight()) -- 1 player and 4 players: same height
+    assert.are.equal(1, e[2].lineCount)
+    for i = 5, 25 do ns.RC:SetRoll(big, "P" .. i, "MAGE", "pass") end -- a raid
+    ns.FeedRefresh()
+    assert.are.equal(10, e[1].lineCount)
+    assert.matches("+16 autres", e[1].groups[10].name:GetText(), 1, true)
+  end)
+
+  it("shows 5 at once and keeps its height while scrolling, with a scroll bar", function()
+    drops(12)
+    at(800, 300)
+    ns.SetFeedOpen(true)
+    local l = ns.feedList()
+    assert.are.equal(5, #l.shownDrops)
+    local h = l:GetHeight()
+    assert.is_true(l.scroll:IsShown())
+    local hist = env.WhoRolledDB.history
+    for _ = 1, 3 do l._scripts.OnMouseWheel(l, -1) end -- wheel down: older rolls, even opening up
+    assert.are.equal(h, l:GetHeight())
+    assert.are.equal(hist[12 - 3], l.shownDrops[1]) -- 3 newer ones scrolled past
+    l._scripts.OnMouseWheel(l, 1)
+    assert.are.equal(hist[12 - 2], l.shownDrops[1])
+    l.scroll:SetValue(7) -- bottom of the bar: the oldest
+    assert.are.equal(hist[5], l.shownDrops[1])
+    assert.are.equal(hist[1], l.shownDrops[5])
+    l.scroll:SetValue(0) -- top: the newest
+    assert.are.equal(hist[12], l.shownDrops[1])
+    assert.are.equal(h, l:GetHeight())
+  end)
+
+  it("has no scroll bar when everything fits", function()
+    drops(3)
+    ns.SetFeedOpen(true)
+    assert.are.equal(3, #ns.feedList().shownDrops)
+    assert.is_false(ns.feedList().scroll:IsShown())
+  end)
+
+  it("shows as many at once as set", function()
+    drops(12)
+    ns.SetFeedVisible(2)
+    ns.SetFeedOpen(true)
+    assert.are.equal(2, #ns.feedList().shownDrops)
+  end)
+
+  it("never covers the button near the top of the screen: opens down, or shows fewer boxes", function()
+    drops(12)
+    env.WhoRolledDB.settings.feedV = "up" -- forced up, but only 56 px above the button: down instead
+    at(800, 922)
+    ns.SetFeedOpen(true)
+    local l = ns.feedList()
+    assert.are.equal("down", (ns.FeedDirections()))
+    assert.are.equal(5, #l.shownDrops)
+    at(800, 300) -- forced down, 278 px below: two boxes of five players fit
+    env.WhoRolledDB.settings.feedV = "down"
+    ns.FeedRefresh()
+    assert.are.equal("down", (ns.FeedDirections()))
+    assert.are.equal(2, #l.shownDrops)
+    assert.is_true(l:GetHeight() <= 278)
+    env.WhoRolledDB.settings.feedV = "auto"
+    at(800, 450) -- lower half, but not enough room below for 5 boxes
+    ns.FeedRefresh()
+    assert.are.equal("up", (ns.FeedDirections()))
+    at(800, 200) -- room above
+    ns.FeedRefresh()
+    assert.are.equal("up", (ns.FeedDirections()))
+    assert.are.equal(5, #l.shownDrops)
+  end)
+
+  it("extends to the left only when it would not fit on the right", function()
+    at(1200, 500)
+    assert.are.equal("right", select(2, ns.FeedDirections()))
+    at(1500, 500)
+    assert.are.equal("left", select(2, ns.FeedDirections()))
+  end)
+end)
+
+describe("choosing the spec from the list of recent rolls", function()
+  local ns, env
+  before_each(function()
+    ns, env = H.load()
+    env.UIParent._width, env.UIParent._height = 1600, 1000
+    env.WhoRolledDB.settings.advice = false
+  end)
+
+  local function btn() return ns.feedButton() end
+
+  it("asks for the spec while none is chosen: on the badge, then a box with one button per spec", function()
+    assert.is_true(ns.SpecPrompt())
+    assert.are.equal("1", btn().badge.text:GetText())
+    ns.SetFeedOpen(true)
+    assert.is_false(btn().badge:IsShown()) -- seen
+    local box = ns.feedList().prompt
+    assert.is_true(box:IsShown())
+    assert.are.equal(3, #box.buttons) -- mage: arcane, fire, frost
+    assert.are.equal("Givre", box.buttons[3]:GetText())
+  end)
+
+  it("choosing a spec in the box sets it, turns the recommendation on and removes the box", function()
+    ns.SetFeedOpen(true)
+    local l = ns.feedList()
+    local h = l:GetHeight()
+    local b = l.prompt.buttons[2]
+    b._scripts.OnClick(b)
+    assert.are.same({ 2, true }, { ns.GetSpec() })
+    assert.is_true(env.WhoRolledDB.settings.advice)
+    assert.is_false(ns.SpecPrompt())
+    assert.is_false(l.prompt:IsShown())
+    assert.is_true(l:GetHeight() < h)
+    assert.matches("Feu", H.printed[#H.printed], 1, true)
+  end)
+
+  it("goes away when the spec is chosen in the options too", function()
+    ns.SetFeedOpen(true)
+    ns.SetSpec(3)
+    assert.is_false(ns.feedList().prompt:IsShown())
+  end)
+
+  it("has a small class icon in the header that opens the spec menu", function()
+    ns.SetSpec(1)
+    ns.SetFeedOpen(true)
+    local icon = ns.feedList().spec
+    assert.is_true(icon:IsShown())
+    icon._scripts.OnClick(icon)
+    local menu = ns.feedList().specMenu
+    assert.is_true(menu:IsShown())
+    assert.are.equal(3, #menu.buttons)
+    assert.matches("UI-CheckBox-Check", menu.buttons[1]:GetText(), 1, true) -- the current one
+    local frost = menu.buttons[3]
+    frost._scripts.OnClick(frost)
+    assert.is_false(menu:IsShown())
+    assert.are.same({ 3, true }, { ns.GetSpec() })
+    assert.is_true(env.WhoRolledDB.settings.advice)
+    icon._scripts.OnClick(icon)
+    assert.matches("UI-CheckBox-Check", menu.buttons[3]:GetText(), 1, true)
+    icon._scripts.OnClick(icon) -- a second click closes it
+    assert.is_false(menu:IsShown())
+  end)
+end)
+
+describe("options filled in on the first visit", function()
+  it("ticks the boxes as saved when the page is built, before any OnShow", function()
+    local _, env = H.load() -- the options are never opened: no OnShow
+    local b = H.widgets("UICheckButtonTemplate")
+    assert.is_true(b[1]:GetChecked()) -- bar under each roll
+    assert.is_true(b[2]:GetChecked()) -- list always shown
+    assert.is_true(b[11]:GetChecked()) -- recent rolls button
+    assert.is_true(env.WhoRolledDB ~= nil)
+  end)
+
+  it("fills the pages in again each time the Settings panel opens", function()
+    local _, env = H.load({ settingsPanel = true })
+    local b = H.widgets("UICheckButtonTemplate")
+    env.WhoRolledDB.settings.attach = false
+    env.SettingsPanel._scripts.OnShow(env.SettingsPanel)
+    assert.is_false(b[1]:GetChecked())
+  end)
+end)
+
+describe("/whorolled positions", function()
+  it("prints where the loot rolls and the button are", function()
+    local _, env = H.load()
+    env.WhoRolledDB.settings.rollPos = { "BOTTOM", "BOTTOM", 12.4, 287.6 }
+    env.SlashCmdList.WHOROLLED("positions")
+    local line = H.printed[#H.printed]
+    assert.matches('{ "BOTTOM", "BOTTOM", 12, 288 }', line, 1, true)
+    assert.matches("par défaut", line, 1, true)
   end)
 end)
