@@ -112,6 +112,7 @@ function M.load(opts)
       table.insert(frame._setPointHooks, fn)
     end,
     GameTooltip = newFrame("GameTooltip"),
+    SettingsPanel = opts.settingsPanel and newFrame("SettingsPanel") or nil,
     UISpecialFrames = {},
     Settings = opts.noSettings and {} or {
       RegisterCanvasLayoutCategory = function(panel, name)

@@ -248,6 +248,7 @@ function ns.SetSpec(index)
   WhoRolledDB.specs = WhoRolledDB.specs or {}
   WhoRolledDB.specs[CharKey()] = index
   if ns.RefreshAdvice then ns.RefreshAdvice() end
+  if ns.FeedRefresh then ns.FeedRefresh() end
 end
 
 function ns.SpecName(class, index)
@@ -598,6 +599,7 @@ function ns.BuildAdviceOptions(parentCategory)
     for i, cb in ipairs(checks) do cb:SetChecked(picked and i == spec) end
   end
   panel:SetScript("OnShow", refresh)
+  ns.RefreshOnOpen(refresh)
   Settings.RegisterCanvasLayoutSubcategory(parentCategory, panel, L.ADV_TITLE)
   ns.adviceOptions = panel
 end

@@ -129,6 +129,10 @@ L.FEED_PENDING = "%d still choosing"
 L.FEED_NO_RESULT = "No known result"
 L.FEED_TT_TITLE = "Rolls in progress"
 L.FEED_MORE_PLAYERS = "+%d more"
+L.FEED_SPEC_PROMPT = "Choose your spec to get a Need / Greed recommendation on each roll:"
+L.FEED_SPEC_CLICK = "Click to change"
+L.POSITIONS = "Positions (send them to whoever sets the defaults): loot rolls %s; recent rolls button %s"
+L.POS_DEFAULT = "default"
 L.FEED_OPT_TITLE = "Recent rolls"
 L.FEED_OPT_INTRO = "A button on screen that opens the list of the last loot rolls: who chose what, who won. "
   .. "Click it to open or close the list, shift + drag it to move it. The red badge counts the new results; "
@@ -155,6 +159,7 @@ L.HELP = {
   "/whorolled spec [n] – list or choose this character's spec (for the recommendation)",
   "/whorolled advice [item] – explain the Need / Greed recommendation for an item",
   "/whorolled source auto|api|chat – where roll data comes from",
+  "/whorolled positions – print where the loot rolls and the recent rolls button are",
   "/whorolled status – show diagnostic info",
   "/whorolled windows – show what the addon sees of the game's roll windows",
   "/whorolled debug – toggle debug messages",
@@ -282,6 +287,10 @@ if GetLocale() == "frFR" then
   L.FEED_NO_RESULT = "Résultat inconnu"
   L.FEED_TT_TITLE = "Jets en cours"
   L.FEED_MORE_PLAYERS = "+%d autres"
+  L.FEED_SPEC_PROMPT = "Choisissez votre spécialisation pour avoir une recommandation Besoin / Cupidité sur chaque jet :"
+  L.FEED_SPEC_CLICK = "Clic pour changer"
+  L.POSITIONS = "Positions : jets de butin %s ; bouton des derniers jets %s"
+  L.POS_DEFAULT = "par défaut"
   L.FEED_OPT_TITLE = "Derniers jets"
   L.FEED_OPT_INTRO = "Un bouton à l'écran qui ouvre la liste des derniers jets de butin : qui a choisi quoi, qui a gagné. "
     .. "Cliquez pour ouvrir ou fermer la liste, Maj + glisser pour le déplacer. La pastille rouge compte les nouveaux "
@@ -308,6 +317,7 @@ if GetLocale() == "frFR" then
     "/whorolled spec [n] – lister ou choisir la spécialisation de ce personnage (pour la recommandation)",
     "/whorolled advice [objet] – expliquer la recommandation Besoin / Cupidité pour un objet",
     "/whorolled source auto|api|chat – origine des données de jets",
+    "/whorolled positions – afficher la position des jets de butin et du bouton des derniers jets",
     "/whorolled status – informations de diagnostic",
     "/whorolled debug – activer/désactiver le débogage",
     "/whorolled clear – effacer l'historique",

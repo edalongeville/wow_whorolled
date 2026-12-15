@@ -476,6 +476,12 @@ SlashCmdList.WHOROLLED = function(msg)
     else
       Print(L.SOURCE:format(s.source, RC:UseAPI() and "api" or "chat"))
     end
+  elseif cmd == "positions" or cmd == "pos" then
+    local function fmt(p)
+      if not p then return L.POS_DEFAULT end
+      return ("{ %q, %q, %d, %d }"):format(p[1], p[2], math.floor(p[3] + 0.5), math.floor(p[4] + 0.5))
+    end
+    Print(L.POSITIONS:format(fmt(s.rollPos), fmt(s.feedPos)))
   elseif cmd == "windows" then
     ns.DescribeWindows(Print)
   elseif cmd == "advice" then

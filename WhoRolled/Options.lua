@@ -24,6 +24,15 @@ local function CloseSettings()
   end
 end
 
+-- The pages are filled in when they are built, and again each time the Settings panel opens and
+-- each time a page shows: a page shown for the first time gets no OnShow (it was already "shown"
+-- before Settings took it), which left every box unticked on the first visit.
+function ns.RefreshOnOpen(fn)
+  fn()
+  local panel = _G.SettingsPanel
+  if panel and panel.HookScript then panel:HookScript("OnShow", fn) end
+end
+
 local function Refresh()
   refreshing = true
   local s = WhoRolledDB.settings
@@ -186,6 +195,7 @@ local function Build()
   y = y - 24
   Checkbox(L.OPT_DEBUG, function(s) return s.debug end, ns.SetDebug)
 
+  ns.RefreshOnOpen(Refresh)
   category = Settings.RegisterCanvasLayoutCategory(panel, "WhoRolled")
   Settings.RegisterAddOnCategory(category)
   ns.BuildAdviceOptions(category)

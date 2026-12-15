@@ -79,8 +79,34 @@ local function WaitingRolls()
 end
 ns.WaitingRolls = WaitingRolls
 
+---------------------------------------------------------------------------
+-- Spec: the recommendation needs this character's spec. Until it is chosen, a box at the top of
+-- the list asks for it (one button per spec) and counts on the badge until the list is opened.
+-- Choosing one turns the recommendation on. A small icon in the list's header changes it later.
+---------------------------------------------------------------------------
+local promptSeen = false -- the list was opened since the box appeared (this session)
+
+local function MySpecs()
+  return ns.SPECS and ns.SPECS[ns.MyClass() or ""]
+end
+
+local function SpecPrompt()
+  return MySpecs() ~= nil and not select(2, ns.GetSpec())
+end
+ns.SpecPrompt = SpecPrompt
+
+function ns.ChooseSpec(i)
+  ns.SetSpec(i) -- refreshes the list too
+  if not S().advice then
+    S().advice = true
+    if ns.RefreshAdvice then ns.RefreshAdvice() end
+  end
+  ns.Print(L.SPEC_SET:format(ns.SpecName(ns.MyClass(), i)))
+  if ns.FeedRefresh then ns.FeedRefresh() end
+end
+
 local function UnreadCount()
-  local n = 0
+  local n = (SpecPrompt() and not promptSeen) and 1 or 0
   for _, d in ipairs(WhoRolledDB.history) do
     if d.unread and not d.dismissed then n = n + 1 end
   end
@@ -139,8 +165,11 @@ local function EntryH() return 2 * ENTRY_PAD + ICON + 4 + rows * LINE_H end
 ---------------------------------------------------------------------------
 -- Which way the list opens
 ---------------------------------------------------------------------------
+local PROMPT_H = 2 * ENTRY_PAD + 28 + 4 + 20 -- two lines of text, a row of buttons
+
 local function ListHeight(n)
-  return 2 * PAD + HEADER_H + math.max(n, 0) * (EntryH() + GAP) - (n > 0 and GAP or 0) + (n == 0 and FOOTER_H or 0)
+  return 2 * PAD + HEADER_H + (SpecPrompt() and (PROMPT_H + GAP) or 0)
+    + math.max(n, 0) * (EntryH() + GAP) - (n > 0 and GAP or 0) + (n == 0 and FOOTER_H or 0)
 end
 
 local function Num(...)
@@ -302,6 +331,7 @@ end
 -- The list
 ---------------------------------------------------------------------------
 local Render -- defined below
+local CreateSpecIcon -- defined below
 
 local function SmallButton(parent, text, width, onClick)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -309,6 +339,103 @@ local function SmallButton(parent, text, width, onClick)
   b:SetText(text)
   b:SetScript("OnClick", onClick)
   return b
+end
+
+-- The class icon of this character, else a book.
+local function SetClassIcon(tex)
+  local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[ns.MyClass() or ""]
+  if coords then
+    tex:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+    tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4])
+  else
+    tex:SetTexture("Interface\\Icons\\INV_Misc_Book_09")
+  end
+end
+
+local CHECK = "|TInterface\\Buttons\\UI-CheckBox-Check:14:14|t"
+
+-- The spec menu: one button per spec of the class, the current one ticked.
+local function ToggleSpecMenu(anchor)
+  local menu = list.specMenu
+  if not menu then
+    menu = CreateFrame("Frame", nil, list, ns.BACKDROP_TEMPLATE)
+    ns.ApplyBackdrop(menu)
+    menu:SetFrameLevel(list:GetFrameLevel() + 20)
+    menu:EnableMouse(true)
+    menu.buttons = {}
+    menu:Hide()
+    list.specMenu = menu
+  end
+  if menu:IsShown() then
+    menu:Hide()
+    return
+  end
+  local specs = MySpecs() or {}
+  local spec, picked = ns.GetSpec()
+  for i = 1, #specs do
+    local b = menu.buttons[i]
+    if not b then
+      b = SmallButton(menu, "", 150, function() menu:Hide(); ns.ChooseSpec(i) end)
+      b:SetHeight(20)
+      b:SetPoint("TOPLEFT", menu, "TOPLEFT", 6, -6 - (i - 1) * 22)
+      menu.buttons[i] = b
+    end
+    b:SetText(((picked and i == spec) and (CHECK .. " ") or "") .. ns.SpecName(ns.MyClass(), i))
+  end
+  menu:SetSize(162, 12 + #specs * 22 - 2)
+  menu:ClearAllPoints()
+  menu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+  menu:Show()
+end
+ns.ToggleSpecMenu = function() if list then ToggleSpecMenu(list.spec) end end -- for the tests
+
+CreateSpecIcon = function()
+  local b = CreateFrame("Button", nil, list)
+  b:SetSize(18, 18)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetAllPoints(b)
+  SetClassIcon(b.icon)
+  local glow = b:CreateTexture(nil, "HIGHLIGHT")
+  glow:SetAllPoints(b)
+  glow:SetColorTexture(1, 1, 1, 0.2)
+  b:SetScript("OnClick", function(self) ToggleSpecMenu(self) end)
+  b:SetScript("OnEnter", function(self)
+    local spec, picked = ns.GetSpec()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(L.ADV_SPEC:format(picked and ns.SpecName(ns.MyClass(), spec) or "?"))
+    GameTooltip:AddLine(L.FEED_SPEC_CLICK, 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  if not MySpecs() then b:Hide() end
+  return b
+end
+
+-- The box asking for the spec, at the top of the list.
+local function SpecPromptBox()
+  local box = list.prompt
+  if box then return box end
+  box = CreateFrame("Frame", nil, list, ns.BACKDROP_TEMPLATE)
+  box:SetSize(ENTRY_W, PROMPT_H)
+  ns.ApplyBackdrop(box)
+  if box.SetBackdropColor then box:SetBackdropColor(0.1, 0.08, 0, 0.9) end
+  if box.SetBackdropBorderColor then box:SetBackdropBorderColor(1, 0.82, 0) end
+  box.text = NewText(box)
+  box.text:SetPoint("TOPLEFT", box, "TOPLEFT", ENTRY_PAD, -ENTRY_PAD)
+  box.text:SetSize(GROUP_W, 28)
+  if box.text.SetWordWrap then box.text:SetWordWrap(true) end
+  box.text:SetText(L.FEED_SPEC_PROMPT)
+  box.buttons = {}
+  local specs = MySpecs() or {}
+  local w = (GROUP_W - (#specs - 1) * 4) / math.max(#specs, 1)
+  for i = 1, #specs do
+    local b = SmallButton(box, ns.SpecName(ns.MyClass(), i), w, function() ns.ChooseSpec(i) end)
+    b:SetHeight(20)
+    b:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT", ENTRY_PAD + (i - 1) * (w + 4), ENTRY_PAD)
+    box.buttons[i] = b
+  end
+  list.prompt = box
+  return box
 end
 
 local function MaxOffset(total, n) return math.max(0, total - n) end
@@ -357,6 +484,8 @@ local function CreateList()
   list.clear:SetPoint("TOPRIGHT", list, "TOPRIGHT", -PAD, -PAD + 2)
   list.history = SmallButton(list, L.FEED_HISTORY, 82, function() ns.ToggleHistory() end)
   list.history:SetPoint("TOPRIGHT", list.clear, "TOPLEFT", -4, 0)
+  list.spec = CreateSpecIcon()
+  list.spec:SetPoint("RIGHT", list.history, "LEFT", -4, 0)
 
   list.empty = list:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   list.empty:SetText(L.FEED_EMPTY)
@@ -399,6 +528,15 @@ Render = function()
   end
 
   local y = -PAD - HEADER_H
+  if SpecPrompt() then
+    local box = SpecPromptBox()
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", list, "TOPLEFT", PAD, y)
+    box:Show()
+    y = y - PROMPT_H - GAP
+  elseif list.prompt then
+    list.prompt:Hide()
+  end
   for _, e in ipairs(shown) do -- newest on top
     e:ClearAllPoints()
     e:SetPoint("TOPLEFT", list, "TOPLEFT", PAD, y)
@@ -597,9 +735,11 @@ function ns.SetFeedOpen(open)
     if not list then CreateList() end
     offset = 0
     MarkRead()
+    promptSeen = true
     list:Show()
   elseif list then
     list:Hide()
+    if list.specMenu then list.specMenu:Hide() end
   end
   ns.FeedRefresh()
 end
@@ -770,7 +910,9 @@ function ns.BuildFeedOptions(parentCategory)
   y = y - 34
   PanelButton(L.FEED_OPT_RESET, 16, 260, function() ns.ResetFeedPosition() end)
 
-  panel:SetScript("OnShow", function() for _, r in ipairs(refreshers) do r() end end)
+  local function refreshAll() for _, r in ipairs(refreshers) do r() end end
+  panel:SetScript("OnShow", refreshAll)
+  ns.RefreshOnOpen(refreshAll)
   Settings.RegisterCanvasLayoutSubcategory(parentCategory, panel, L.FEED_OPT_TITLE)
   ns.feedOptions = panel
 end

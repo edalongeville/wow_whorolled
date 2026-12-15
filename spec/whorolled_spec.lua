@@ -822,6 +822,7 @@ describe("list of recent rolls", function()
   before_each(function()
     ns, env = H.load()
     env.UIParent._width, env.UIParent._height = 1600, 1000
+    ns.SetSpec(1) -- no "choose your spec" box (tested on its own)
   end)
 
   local function btn() return ns.feedButton() end
@@ -1021,6 +1022,7 @@ describe("list of recent rolls: layout", function()
   before_each(function()
     ns, env = H.load()
     env.UIParent._width, env.UIParent._height = 1600, 1000
+    ns.SetSpec(1) -- no "choose your spec" box (tested on its own)
   end)
 
   local function btn() return ns.feedButton() end
@@ -1121,5 +1123,98 @@ describe("list of recent rolls: layout", function()
     assert.are.equal("right", select(2, ns.FeedDirections()))
     at(1500, 500)
     assert.are.equal("left", select(2, ns.FeedDirections()))
+  end)
+end)
+
+describe("choosing the spec from the list of recent rolls", function()
+  local ns, env
+  before_each(function()
+    ns, env = H.load()
+    env.UIParent._width, env.UIParent._height = 1600, 1000
+    env.WhoRolledDB.settings.advice = false
+  end)
+
+  local function btn() return ns.feedButton() end
+
+  it("asks for the spec while none is chosen: on the badge, then a box with one button per spec", function()
+    assert.is_true(ns.SpecPrompt())
+    assert.are.equal("1", btn().badge.text:GetText())
+    ns.SetFeedOpen(true)
+    assert.is_false(btn().badge:IsShown()) -- seen
+    local box = ns.feedList().prompt
+    assert.is_true(box:IsShown())
+    assert.are.equal(3, #box.buttons) -- mage: arcane, fire, frost
+    assert.are.equal("Givre", box.buttons[3]:GetText())
+  end)
+
+  it("choosing a spec in the box sets it, turns the recommendation on and removes the box", function()
+    ns.SetFeedOpen(true)
+    local l = ns.feedList()
+    local h = l:GetHeight()
+    local b = l.prompt.buttons[2]
+    b._scripts.OnClick(b)
+    assert.are.same({ 2, true }, { ns.GetSpec() })
+    assert.is_true(env.WhoRolledDB.settings.advice)
+    assert.is_false(ns.SpecPrompt())
+    assert.is_false(l.prompt:IsShown())
+    assert.is_true(l:GetHeight() < h)
+    assert.matches("Feu", H.printed[#H.printed], 1, true)
+  end)
+
+  it("goes away when the spec is chosen in the options too", function()
+    ns.SetFeedOpen(true)
+    ns.SetSpec(3)
+    assert.is_false(ns.feedList().prompt:IsShown())
+  end)
+
+  it("has a small class icon in the header that opens the spec menu", function()
+    ns.SetSpec(1)
+    ns.SetFeedOpen(true)
+    local icon = ns.feedList().spec
+    assert.is_true(icon:IsShown())
+    icon._scripts.OnClick(icon)
+    local menu = ns.feedList().specMenu
+    assert.is_true(menu:IsShown())
+    assert.are.equal(3, #menu.buttons)
+    assert.matches("UI-CheckBox-Check", menu.buttons[1]:GetText(), 1, true) -- the current one
+    local frost = menu.buttons[3]
+    frost._scripts.OnClick(frost)
+    assert.is_false(menu:IsShown())
+    assert.are.same({ 3, true }, { ns.GetSpec() })
+    assert.is_true(env.WhoRolledDB.settings.advice)
+    icon._scripts.OnClick(icon)
+    assert.matches("UI-CheckBox-Check", menu.buttons[3]:GetText(), 1, true)
+    icon._scripts.OnClick(icon) -- a second click closes it
+    assert.is_false(menu:IsShown())
+  end)
+end)
+
+describe("options filled in on the first visit", function()
+  it("ticks the boxes as saved when the page is built, before any OnShow", function()
+    local _, env = H.load() -- the options are never opened: no OnShow
+    local b = H.widgets("UICheckButtonTemplate")
+    assert.is_true(b[1]:GetChecked()) -- bar under each roll
+    assert.is_true(b[2]:GetChecked()) -- list always shown
+    assert.is_true(b[11]:GetChecked()) -- recent rolls button
+    assert.is_true(env.WhoRolledDB ~= nil)
+  end)
+
+  it("fills the pages in again each time the Settings panel opens", function()
+    local _, env = H.load({ settingsPanel = true })
+    local b = H.widgets("UICheckButtonTemplate")
+    env.WhoRolledDB.settings.attach = false
+    env.SettingsPanel._scripts.OnShow(env.SettingsPanel)
+    assert.is_false(b[1]:GetChecked())
+  end)
+end)
+
+describe("/whorolled positions", function()
+  it("prints where the loot rolls and the button are", function()
+    local _, env = H.load()
+    env.WhoRolledDB.settings.rollPos = { "BOTTOM", "BOTTOM", 12.4, 287.6 }
+    env.SlashCmdList.WHOROLLED("positions")
+    local line = H.printed[#H.printed]
+    assert.matches('{ "BOTTOM", "BOTTOM", 12, 288 }', line, 1, true)
+    assert.matches("par défaut", line, 1, true)
   end)
 end)
