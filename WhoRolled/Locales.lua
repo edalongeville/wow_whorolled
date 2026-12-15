@@ -120,9 +120,34 @@ L.SPEC_DEMONOLOGY = "Demonology"
 L.SPEC_DESTRUCTION = "Destruction"
 L.SPEC_BALANCE = "Balance"
 L.SPEC_FERAL = "Feral"
+L.FEED_TITLE = "Recent rolls"
+L.FEED_HISTORY = "History"
+L.FEED_CLEAR = "Clear"
+L.FEED_EMPTY = "No recent rolls."
+L.FEED_IN_PROGRESS = "In progress"
+L.FEED_PENDING = "%d still choosing"
+L.FEED_NO_RESULT = "No known result"
+L.FEED_NEWER = "%d newer"
+L.FEED_OLDER = "%d older (mouse wheel)"
+L.FEED_TT_TITLE = "Rolls in progress"
+L.FEED_OPT_TITLE = "Recent rolls"
+L.FEED_OPT_INTRO = "A button on screen that opens the list of the last loot rolls: who chose what, who won. "
+  .. "Click it to open or close the list, shift + drag it to move it. The red badge counts the new results; "
+  .. "a watch means a roll is still going on without its window: hover the button to see it."
+L.FEED_OPT_ENABLE = "Show the recent rolls button (the bar under a roll then leaves with the roll's window)"
+L.FEED_OPT_SIZE = "Rolls in the list"
+L.FEED_OPT_V = "Opens: %s"
+L.FEED_OPT_H = "Extends: %s"
+L.FEED_OPT_RESET = "Reset the button position"
+L.FEED_DIR_AUTO = "automatic"
+L.FEED_DIR_UP = "upwards"
+L.FEED_DIR_DOWN = "downwards"
+L.FEED_DIR_LEFT = "to the left"
+L.FEED_DIR_RIGHT = "to the right"
 L.HELP = {
   "/whorolled – open the options",
   "/whorolled history – show or hide the history",
+  "/whorolled feed – open or close the list of recent rolls",
   "/whorolled move – move the loot roll frames",
   "/whorolled reset – give the loot roll position back to the game",
   "/whorolled test [1-10] – play fake rolls (one by default) to check the display",
@@ -248,9 +273,34 @@ if GetLocale() == "frFR" then
   L.OPT_DEBUG = "Afficher les messages de débogage dans le chat"
   L.OPT_UNAVAILABLE = "Le panneau d'options n'est pas disponible sur ce client : utilisez /whorolled help"
   L.OPT_COMBAT = "Impossible d'ouvrir les options (en combat ?) : réessayez hors combat"
+  L.FEED_TITLE = "Derniers jets"
+  L.FEED_HISTORY = "Historique"
+  L.FEED_CLEAR = "Vider"
+  L.FEED_EMPTY = "Aucun jet récent."
+  L.FEED_IN_PROGRESS = "En cours"
+  L.FEED_PENDING = "%d en attente"
+  L.FEED_NO_RESULT = "Résultat inconnu"
+  L.FEED_NEWER = "%d plus récent(s)"
+  L.FEED_OLDER = "%d plus ancien(s) (molette)"
+  L.FEED_TT_TITLE = "Jets en cours"
+  L.FEED_OPT_TITLE = "Derniers jets"
+  L.FEED_OPT_INTRO = "Un bouton à l'écran qui ouvre la liste des derniers jets de butin : qui a choisi quoi, qui a gagné. "
+    .. "Cliquez pour ouvrir ou fermer la liste, Maj + glisser pour le déplacer. La pastille rouge compte les nouveaux "
+    .. "résultats ; une montre indique un jet encore en cours sans sa fenêtre : survolez le bouton pour le voir."
+  L.FEED_OPT_ENABLE = "Afficher le bouton des derniers jets (la barre sous un jet part alors avec sa fenêtre)"
+  L.FEED_OPT_SIZE = "Jets dans la liste"
+  L.FEED_OPT_V = "Ouverture : %s"
+  L.FEED_OPT_H = "Côté : %s"
+  L.FEED_OPT_RESET = "Position du bouton par défaut"
+  L.FEED_DIR_AUTO = "automatique"
+  L.FEED_DIR_UP = "vers le haut"
+  L.FEED_DIR_DOWN = "vers le bas"
+  L.FEED_DIR_LEFT = "vers la gauche"
+  L.FEED_DIR_RIGHT = "vers la droite"
   L.HELP = {
     "/whorolled – ouvrir les options",
     "/whorolled history – afficher ou masquer l'historique",
+    "/whorolled feed – ouvrir ou fermer la liste des derniers jets",
     "/whorolled move – déplacer les jets de butin",
     "/whorolled reset – rendre la position des jets de butin au jeu",
     "/whorolled test [1-10] – simuler des jets (un par défaut) pour vérifier l'affichage",

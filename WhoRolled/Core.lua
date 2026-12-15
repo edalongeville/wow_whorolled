@@ -12,6 +12,12 @@ local DEFAULTS = {
   resultTime = 10, -- seconds the bar shows the result
   source = "auto", -- "auto" | "api" | "chat"
   advice = true,
+  -- list of recent rolls (Feed.lua)
+  feed = true,
+  feedOpen = false,
+  feedSize = 20,  -- rolls in the list
+  feedV = "auto", -- the list opens "up" / "down" / "auto" (from where the button is)
+  feedH = "auto", -- and "left" / "right" / "auto"
 }
 
 -- Display order of choices (lower first)
@@ -320,6 +326,7 @@ local function OnEvent(self, event, ...)
     BuildStateMap()
     BuildChatPatterns()
     if ns.ApplyRollPosition then ns.ApplyRollPosition() end
+    if ns.InitFeed then ns.InitFeed() end
     if ns.BuildOptions then ns.BuildOptions() end
     self:RegisterEvent("START_LOOT_ROLL")
     self:RegisterEvent("CANCEL_LOOT_ROLL")
@@ -420,6 +427,7 @@ function ns.ClearHistory()
   wipe(RC.index)
   Print(L.CLEARED)
   ns.RenderHistory()
+  if ns.FeedRefresh then ns.FeedRefresh() end
 end
 
 -- Opened from the game's add-on menu (the numbered icon by the minimap): `## AddonCompartmentFunc`
@@ -446,6 +454,9 @@ SlashCmdList.WHOROLLED = function(msg)
     ns.OpenOptions()
   elseif cmd == "history" then
     ns.ToggleHistory()
+  elseif cmd == "feed" or cmd == "list" then
+    if not s.feed then ns.SetFeed(true) end
+    ns.ToggleFeed()
   elseif cmd == "test" then
     ns.RunTest(tonumber(arg))
   elseif cmd == "debug" then

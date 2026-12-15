@@ -2,7 +2,7 @@
 ## Title: WhoRolled
 ## Notes: Shows who chose Need, Greed or Pass on each loot roll, with a roll history. /whorolled
 ## Notes-frFR: Affiche qui a choisi Besoin, Cupidité ou Passer sur chaque jet de butin, avec un historique. /whorolled
-## Version: 0.16.1
+## Version: 0.17.0
 ## Author: Garzak
 ## X-License: MIT
 ## X-Curse-Project-ID: 1858336
@@ -13,5 +13,6 @@
 Locales.lua
 Core.lua
 UI.lua
+Feed.lua
 Advice.lua
 Options.lua

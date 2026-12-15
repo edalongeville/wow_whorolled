@@ -19,7 +19,7 @@ read_globals = {
   "GetProfessions", "GetProfessionInfo", "GetNumSkillLines", "GetSkillLineInfo", "GetItemStats",
   "GetInventoryItemLink", "UnitLevel", "GetRealmName",
   "C_Texture", "ITEM_QUALITY_COLORS", "LOOT_BORDER_BY_QUALITY", "GroupLootContainer_Update",
-  "Ambiguate",
+  "Ambiguate", "IsShiftKeyDown",
   "BackdropTemplateMixin",
   "C_AddOns",
   "C_Item",

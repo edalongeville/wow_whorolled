@@ -121,8 +121,10 @@ function M.load(opts)
       end,
       RegisterAddOnCategory = function() end,
       RegisterCanvasLayoutSubcategory = function(_, panel, name)
-        M.subcategory = { panel = panel, name = name }
-        return M.subcategory
+        local sub = { panel = panel, name = name }
+        table.insert(M.subcategories, sub)
+        M.subcategory = M.subcategory or sub -- the first one: the recommendation page
+        return sub
       end,
       OpenToCategory = function(id) M.opened = id; M.category.panel._scripts.OnShow(M.category.panel) end,
     },
@@ -160,9 +162,9 @@ function M.load(opts)
   setmetatable(env, { __index = _G })
 
   local ns = {}
-  M.category, M.opened = nil, nil
+  M.category, M.opened, M.subcategory, M.subcategories = nil, nil, nil, {}
   M.created = {}
-  for _, file in ipairs({ "Locales.lua", "Core.lua", "UI.lua", "Advice.lua", "Options.lua" }) do
+  for _, file in ipairs({ "Locales.lua", "Core.lua", "UI.lua", "Feed.lua", "Advice.lua", "Options.lua" }) do
     local chunk = assert(loadfile("WhoRolled/" .. file))
     setfenv(chunk, env)
     chunk("WhoRolled", ns)

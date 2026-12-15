@@ -9,6 +9,7 @@ local STATE_COLOR = {
 }
 local STATE_SEQ = { "need", "transmog", "greed", "pass", "pending" }
 local WIN_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t"
+ns.STATE_LABEL, ns.STATE_COLOR, ns.STATE_SEQ, ns.WIN_ICON = STATE_LABEL, STATE_COLOR, STATE_SEQ, WIN_ICON
 -- The game's own roll button icons (no icon for transmog: its colored label is used)
 local STATE_ICON = {
   need = "|TInterface\\Buttons\\UI-GroupLoot-Dice-Up:14:14|t",
@@ -56,6 +57,9 @@ local function ApplyBackdrop(f)
 end
 
 local BACKDROP_TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
+-- shared with the list of recent rolls (Feed.lua)
+ns.Colored, ns.SortedRolls = Colored, SortedRolls
+ns.ApplyBackdrop, ns.BACKDROP_TEMPLATE = ApplyBackdrop, BACKDROP_TEMPLATE
 
 ---------------------------------------------------------------------------
 -- A bar under each roll frame (the game's frame itself is left as it is):
@@ -253,6 +257,7 @@ end
 local function Finished(d)
   return d ~= nil and (d.winner ~= nil or d.allPassed == true)
 end
+ns.Finished = Finished
 
 local function UpdateBar(bar)
   local d = bar.drop
@@ -272,7 +277,7 @@ local function Attach(bar, f)
   bar.attached = f
 end
 
--- The roll frame went away: the bar stays where it is, on its own.
+-- The roll frame went away and there is no list of recent rolls: the bar stays where it is, on its own.
 local function Detach(bar)
   local left, top, width = bar:GetLeft(), bar:GetTop(), bar:GetWidth()
   if left and top then
@@ -283,11 +288,19 @@ local function Detach(bar)
   bar.attached = nil
 end
 
+-- With the list of recent rolls (Feed.lua), the bar leaves with the game's roll frame: the roll
+-- carries on in the list. Without it, the bar stays where it was until the result has been shown.
 local function OnRollFrameHidden(f)
   local bar = bars[f]
-  if not bar or not bar:IsShown() then return end
-  Detach(bar)
-  if not Finished(bar.drop) then ScheduleHide(bar, SAFETY_HIDE) end
+  if bar and bar:IsShown() then
+    if ns.FeedEnabled and ns.FeedEnabled() then
+      HideBar(bar)
+    else
+      Detach(bar)
+      if not Finished(bar.drop) then ScheduleHide(bar, SAFETY_HIDE) end
+    end
+  end
+  if ns.FeedRefresh then ns.FeedRefresh() end
 end
 
 -- f shows the roll d (nil while no data has arrived for it).
@@ -633,6 +646,21 @@ function ns.OnDropChanged(d)
     end
   end
   ns.RenderHistory()
+  if ns.FeedOnDropChanged then ns.FeedOnDropChanged(d) end
+end
+
+-- Is the roll d still in one of the roll windows on screen (the game's or a test one)?
+function ns.DropOnScreen(d)
+  for _, f in ipairs(testFrames) do
+    if f.drop == d and f:IsShown() then return true end
+  end
+  for _, f in ipairs(RollWindows()) do
+    if f:IsShown() then
+      local ok, id = pcall(function() return f.rollID end)
+      if ok and id and RC:DropForRoll(id) == d then return true end
+    end
+  end
+  return false
 end
 
 ---------------------------------------------------------------------------
@@ -724,7 +752,7 @@ local function TestItemLink(item)
   return ("|c%s|Hitem:%d::::::::1:::::::|h[%s]|h|r"):format(hex, item[1], item[2])
 end
 
-local function TestItemIcon(itemID)
+local function ItemIcon(itemID)
   local getters = { C_Item and C_Item.GetItemIconByID, GetItemIcon }
   for i = 1, 2 do
     local get = getters[i]
@@ -735,6 +763,7 @@ local function TestItemIcon(itemID)
   end
   return "Interface\\Icons\\INV_Misc_QuestionMark"
 end
+ns.ItemIcon = ItemIcon
 
 local TestChoose -- defined below
 
@@ -869,7 +898,10 @@ local function GetTestFrame(i)
     if left <= 0 then ns.TestTimeout(self) end
   end)
   -- a finished roll leaves: the ones above slide down into the free slots
-  f:HookScript("OnHide", function() if not restacking then ns.RestackTests() end end)
+  f:HookScript("OnHide", function()
+    if not restacking then ns.RestackTests() end
+    if ns.FeedRefresh then ns.FeedRefresh() end
+  end)
 
   testFrames[i] = f
   return f
@@ -879,7 +911,7 @@ end
 -- in the colour of its quality, like the game's.
 local function ShowTestItem(f, item, link)
   f.link = link
-  f.iconTex:SetTexture(TestItemIcon(item[1]))
+  f.iconTex:SetTexture(ItemIcon(item[1]))
   local r, g, b = QualityColor(item[3])
   f.name:SetText(link:match("|h%[(.-)%]|h") or item[2])
   f.name:SetTextColor(r, g, b)
