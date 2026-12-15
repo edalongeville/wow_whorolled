@@ -554,23 +554,25 @@ describe("bar under each roll", function()
     assert.is_false(bar().list:IsShown())
   end)
 
-  it("without the list of recent rolls, stays when the roll frame goes away, and hides after the result time",
-    function()
+  it("leaves with the roll frame with the list of recent rolls turned off too", function()
     ns.SetFeed(false)
+    env.SlashCmdList.WHOROLLED("test")
+    ns.testFrames[1]:Hide()
+    assert.is_false(bar():IsShown())
+  end)
+
+  it("goes away after the result time when the roll frame stays up", function()
     env.WhoRolledDB.settings.resultTime = 7
     env.SlashCmdList.WHOROLLED("test")
     local f = ns.testFrames[1]
-    f:Hide()
-    f._scripts.OnHide(f) -- the game hides the roll frame when you choose
-    assert.is_true(bar():IsShown())
-    assert.are.equal(env.UIParent, select(2, bar():GetPoint(1))) -- detached, in place
+    H.runTimers()
     H.timers = {}
-    ns.TestChoose(f, "pass") -- others have not chosen yet
-    for _, c in ipairs({ "Arwyn", "Brogar", "Célia", "Dorn" }) do ns.RC:SetRoll(f.drop, c, nil, "pass") end
-    ns.TestTimeout(f) -- result: everyone passed
+    ns.TestChoose(f, "pass")
+    ns.TestTimeout(f) -- decided now, the frame still up
     local delays = {}
     for _, t in ipairs(H.timers) do delays[t[1]] = true end
     assert.is_true(delays[7])
+    assert.is_true(bar():IsShown())
     H.runTimers()
     assert.is_false(bar():IsShown())
   end)

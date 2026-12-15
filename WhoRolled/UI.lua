@@ -67,8 +67,8 @@ ns.ApplyBackdrop, ns.BACKDROP_TEMPLATE = ApplyBackdrop, BACKDROP_TEMPLATE
 --  2. players choose:        <need> 2  <greed> 1  <pass> 1
 --  3. the roll is decided:   "Garzak gagne 87 <need>" (or "tout le monde a passé")
 --  4. it goes away a few seconds later (option "resultTime").
--- The bar is not a child of the roll frame: when the game hides the roll frame (you chose, or
--- the roll ended), the bar stays where it was until the result has been shown.
+-- The bar leaves with the roll frame when the game hides it (you chose, or the roll ended): the
+-- roll goes on in the list of recent rolls (Feed.lua).
 -- A click on the bar shows, to its right, who chose what.
 ---------------------------------------------------------------------------
 local ROW_H = 14
@@ -76,7 +76,6 @@ local PAD = 6
 local LIST_W = 176
 local MAX_ROWS = 25     -- detail list: past that, the rest is summed up as "+N"
 local BAR_H = 20
-local SAFETY_HIDE = 120 -- a bar whose roll never gets a result goes away after this
 local bars = {}         -- [rollFrame] = bar, reused for each roll the frame shows
 local hooked = {}       -- [rollFrame] = true
 
@@ -274,32 +273,12 @@ local function Attach(bar, f)
   bar:ClearAllPoints()
   bar:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, -2)
   bar:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -2)
-  bar.attached = f
 end
 
--- The roll frame went away and there is no list of recent rolls: the bar stays where it is, on its own.
-local function Detach(bar)
-  local left, top, width = bar:GetLeft(), bar:GetTop(), bar:GetWidth()
-  if left and top then
-    bar:ClearAllPoints()
-    bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-    if width then bar:SetWidth(width) end
-  end
-  bar.attached = nil
-end
-
--- With the list of recent rolls (Feed.lua), the bar leaves with the game's roll frame: the roll
--- carries on in the list. Without it, the bar stays where it was until the result has been shown.
+-- The bar leaves with the game's roll frame; the roll carries on in the list of recent rolls.
 local function OnRollFrameHidden(f)
   local bar = bars[f]
-  if bar and bar:IsShown() then
-    if ns.FeedEnabled and ns.FeedEnabled() then
-      HideBar(bar)
-    else
-      Detach(bar)
-      if not Finished(bar.drop) then ScheduleHide(bar, SAFETY_HIDE) end
-    end
-  end
+  if bar and bar:IsShown() then HideBar(bar) end
   if ns.FeedRefresh then ns.FeedRefresh() end
 end
 
