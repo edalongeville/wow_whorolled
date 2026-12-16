@@ -482,6 +482,97 @@ function ns.ApplyRollPosition()
   Pin(root)
 end
 
+---------------------------------------------------------------------------
+-- Moving the "you won" notification: the game shows it in AlertFrame, the
+-- holder of its pop-up notifications (they stack up from it). Once a place is
+-- chosen, AlertFrame is pinned to a second (blue) anchor, shown with the green
+-- one; until then it is left where the game puts it.
+---------------------------------------------------------------------------
+local alertAnchor
+local alertPinning = false
+local alertHooked = false
+local alertGamePoints -- where the game had AlertFrame, to give it back on reset
+local ALERT_FALLBACK_POS = { "BOTTOM", "BOTTOM", 0, 128 }
+
+local function AlertRoot()
+  return _G.AlertFrame
+end
+
+-- Where the blue box sits: the saved place, else where the game has its notifications.
+local function AlertPos()
+  local saved = WhoRolledDB.settings.alertPos
+  if saved then return saved end
+  local root = AlertRoot()
+  if root and root.GetPoint then
+    local point, rel, relPoint, x, y = root:GetPoint(1)
+    if point and (rel == nil or rel == UIParent) then return { point, relPoint or point, x or 0, y or 0 } end
+  end
+  return ALERT_FALLBACK_POS
+end
+
+local function CreateAlertAnchor()
+  alertAnchor = CreateFrame("Frame", "WhoRolledAlertAnchor", UIParent, BACKDROP_TEMPLATE)
+  alertAnchor:SetSize(280, 90) -- about the size of the game's "you won" notification
+  alertAnchor:SetFrameStrata("DIALOG")
+  alertAnchor:SetMovable(true)
+  alertAnchor:SetClampedToScreen(true)
+  alertAnchor:EnableMouse(true)
+  alertAnchor:RegisterForDrag("LeftButton")
+  ApplyBackdrop(alertAnchor)
+  if alertAnchor.SetBackdropColor then alertAnchor:SetBackdropColor(0.1, 0.25, 0.55, 0.8) end
+  alertAnchor.text = alertAnchor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  alertAnchor.text:SetPoint("CENTER")
+  alertAnchor.text:SetText(L.MOVE_ALERT_LABEL)
+  local close = CreateFrame("Button", nil, alertAnchor, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", alertAnchor, "TOPRIGHT", 2, 2)
+  close:SetScript("OnClick", function() ns.ToggleMove() end)
+  alertAnchor:SetScript("OnDragStart", alertAnchor.StartMoving)
+  alertAnchor:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, relPoint, x, y = self:GetPoint(1)
+    WhoRolledDB.settings.alertPos = { point, relPoint, x, y }
+    ns.ApplyAlertPosition()
+  end)
+  alertAnchor:Hide()
+end
+
+local function PlaceAlertAnchor()
+  if not alertAnchor then CreateAlertAnchor() end
+  local pos = AlertPos()
+  alertAnchor:ClearAllPoints()
+  alertAnchor:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+end
+
+local function PinAlert(frame)
+  if alertPinning or not WhoRolledDB.settings.alertPos then return end
+  alertPinning = true
+  frame:ClearAllPoints()
+  frame:SetPoint("BOTTOM", alertAnchor, "BOTTOM", 0, 0)
+  alertPinning = false
+end
+
+function ns.ApplyAlertPosition()
+  local root = AlertRoot()
+  if not root then return end
+  if not alertGamePoints and root.GetPoint then
+    alertGamePoints = {}
+    for i = 1, (root.GetNumPoints and root:GetNumPoints()) or 1 do
+      local p = { root:GetPoint(i) }
+      if p[1] then alertGamePoints[#alertGamePoints + 1] = p end
+    end
+  end
+  if not WhoRolledDB.settings.alertPos then return end -- the game's own place
+  PlaceAlertAnchor()
+  if not alertHooked and hooksecurefunc then
+    -- the game re-positions it; put it back on our anchor each time (does nothing after a reset)
+    hooksecurefunc(root, "SetPoint", function(frame)
+      if not alertPinning then PinAlert(frame) end
+    end)
+    alertHooked = true
+  end
+  PinAlert(root)
+end
+
 function ns.IsMoving()
   return anchor ~= nil and anchor:IsShown()
 end
@@ -490,9 +581,14 @@ function ns.ToggleMove()
   PlaceAnchor()
   if anchor:IsShown() then
     anchor:Hide()
+    if alertAnchor then alertAnchor:Hide() end
     ns.Print(L.MOVE_LOCKED)
   else
     anchor:Show()
+    if AlertRoot() then
+      PlaceAlertAnchor()
+      alertAnchor:Show()
+    end
     ns.Print(L.MOVE_UNLOCKED)
   end
 end
@@ -500,6 +596,19 @@ end
 function ns.ResetRollPosition()
   WhoRolledDB.settings.rollPos = nil
   if anchor then anchor:Hide() end
+  local root = AlertRoot()
+  if WhoRolledDB.settings.alertPos and root then
+    WhoRolledDB.settings.alertPos = nil
+    -- the notifications go back to the game's place now (the hook does nothing without a saved place)
+    if alertGamePoints and #alertGamePoints > 0 then
+      alertPinning = true
+      root:ClearAllPoints()
+      for _, p in ipairs(alertGamePoints) do root:SetPoint(unpack(p)) end
+      alertPinning = false
+    end
+  end
+  WhoRolledDB.settings.alertPos = nil
+  if alertAnchor then alertAnchor:Hide() end
   ns.Print(L.MOVE_RESET)
 end
 

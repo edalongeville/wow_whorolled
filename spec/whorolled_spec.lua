@@ -331,6 +331,84 @@ describe("moving the roll frames", function()
   end)
 end)
 
+describe("moving the \"you won\" notification", function()
+  local ns, env
+  before_each(function() ns, env = H.load() end)
+
+  local function dragAlertTo(x, y)
+    local a = env.WhoRolledAlertAnchor
+    a:ClearAllPoints()
+    a:SetPoint("CENTER", env.UIParent, "CENTER", x, y)
+    a._scripts.OnDragStop(a)
+  end
+
+  it("leaves the notifications where the game puts them until moved", function()
+    local _, rel, _, _, y = env.AlertFrame:GetPoint(1)
+    assert.is_nil(rel)
+    assert.are.equal(128, y)
+    assert.is_nil(env.WhoRolledDB.settings.alertPos)
+  end)
+
+  it("shows a blue box at the game's place with the green one, and hides both on lock", function()
+    env.SlashCmdList.WHOROLLED("move")
+    assert.is_true(env.WhoRolledAlertAnchor:IsShown())
+    local point, _, relPoint, _, y = env.WhoRolledAlertAnchor:GetPoint(1)
+    assert.are.same({ "BOTTOM", "BOTTOM", 128 }, { point, relPoint, y })
+    env.SlashCmdList.WHOROLLED("move")
+    assert.is_false(env.WhoRolledAlertAnchor:IsShown())
+    assert.is_false(env.WhoRolledRollAnchor:IsShown())
+  end)
+
+  it("saves the dragged place, pins the notifications to it and keeps them there", function()
+    env.SlashCmdList.WHOROLLED("move")
+    dragAlertTo(300, 150)
+    assert.are.same({ "CENTER", "CENTER", 300, 150 }, env.WhoRolledDB.settings.alertPos)
+    local point, rel = env.AlertFrame:GetPoint(1)
+    assert.are.same({ "BOTTOM", env.WhoRolledAlertAnchor }, { point, rel })
+    -- the game moves it again
+    env.AlertFrame:ClearAllPoints()
+    env.AlertFrame:SetPoint("BOTTOM", env.UIParent, "BOTTOM", 0, 128)
+    local _, again = env.AlertFrame:GetPoint(1)
+    assert.are.equal(env.WhoRolledAlertAnchor, again)
+    assert.are.equal(1, #env.AlertFrame._points)
+    -- the roll windows did not move
+    assert.is_nil(env.WhoRolledDB.settings.rollPos)
+  end)
+
+  it("pins the notifications again after a reload", function()
+    env.SlashCmdList.WHOROLLED("move")
+    dragAlertTo(300, 150)
+    local saved = env.WhoRolledDB.settings.alertPos
+    ns, env = H.load()
+    env.WhoRolledDB.settings.alertPos = saved
+    ns.ApplyAlertPosition()
+    local _, rel = env.AlertFrame:GetPoint(1)
+    assert.are.equal(env.WhoRolledAlertAnchor, rel)
+  end)
+
+  it("gives the notifications back to the game on reset, without a reload", function()
+    env.SlashCmdList.WHOROLLED("move")
+    dragAlertTo(300, 150)
+    env.SlashCmdList.WHOROLLED("reset")
+    assert.is_nil(env.WhoRolledDB.settings.alertPos)
+    local _, rel, _, _, y = env.AlertFrame:GetPoint(1)
+    assert.is_nil(rel)
+    assert.are.equal(128, y)
+    -- and the game may move them again freely
+    env.AlertFrame:ClearAllPoints()
+    env.AlertFrame:SetPoint("BOTTOM", env.UIParent, "BOTTOM", 0, 200)
+    local _, moved = env.AlertFrame:GetPoint(1)
+    assert.are.equal(env.UIParent, moved)
+  end)
+
+  it("still moves the roll windows on clients without the notification holder", function()
+    ns, env = H.load({ noAlertFrame = true })
+    assert.has_no.errors(function() env.SlashCmdList.WHOROLLED("move") end)
+    assert.is_true(env.WhoRolledRollAnchor:IsShown())
+    assert.has_no.errors(function() env.SlashCmdList.WHOROLLED("reset") end)
+  end)
+end)
+
 describe("options panel", function()
   local ns, env
   before_each(function() ns, env = H.load() end)

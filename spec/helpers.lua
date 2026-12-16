@@ -62,6 +62,7 @@ M.FrameMethods = {
     table.insert(self._points, { ... })
     for _, fn in ipairs(self._setPointHooks or {}) do fn(self, ...) end
   end,
+  GetNumPoints = function(self) return self._points and #self._points or 0 end,
   GetPoint = function(self, i)
     local p = self._points and self._points[i or 1]
     if p then return p[1], p[2], p[3], p[4], p[5] end
@@ -101,6 +102,7 @@ function M.load(opts)
     end,
     UIParent = newFrame("UIParent"),
     GroupLootContainer = (not opts.noContainer) and newFrame("GroupLootContainer") or nil,
+    AlertFrame = (not opts.noAlertFrame) and M.alertFrame(opts) or nil,
     hooksecurefunc = function(frame, method, fn)
       if type(frame) == "string" then -- global function hook
         M.globalHooks = M.globalHooks or {}
@@ -174,6 +176,13 @@ function M.load(opts)
   M.fire("ADDON_LOADED", "WhoRolled")
   M.fire("PLAYER_LOGIN")
   return ns, env
+end
+
+-- The game's notification holder, where the game puts it (bottom centre).
+function M.alertFrame()
+  local f = newFrame("AlertFrame")
+  f._points = { { "BOTTOM", nil, "BOTTOM", 0, 128 } }
+  return f
 end
 
 -- Frames created with a template, in creation order (the options widgets).

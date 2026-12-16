@@ -23,7 +23,7 @@ The addon is still being tested.
   - *Vider* empties and closes the list (the history window keeps everything), *Historique* opens the history window
 - A history window (`/whorolled history`): one line per item with its winner and boss, then the choices grouped by type. Hover an item for its tooltip, shift-click to link it in chat. Movable, resizable, closes with Escape; keeps the last 200 items
 - Roll data comes from the client's loot history (`C_LootHistory`). If that turns out to be empty, `/whorolled source chat` reads the loot chat messages instead, matched against the client's own localized strings (works on French and English clients)
-- The loot roll frames sit 300 px above the bottom of the screen by default (the game's own spot is on top of the action bars, which would hide the bar under them). They can be moved anywhere with `/whorolled move`, and stay there
+- The loot roll frames sit 300 px above the bottom of the screen by default (the game's own spot is on top of the action bars, which would hide the bar under them). They can be moved anywhere with `/whorolled move`, and stay there. The same command shows a blue box for the game's "you won" notification (the pop-up that says you won an item): drag it to put the notification elsewhere. It moves the game's notification holder (`AlertFrame`), so its other pop-ups follow it; until you move it, the game keeps its own spot
 - `/whorolled test` plays a fake loot roll to check the display without a dungeon, `/whorolled test 5` five at once. The fake rolls are drawn like the game's own roll window (same size, the game's own art, stacked the same way), marked "Test", and are playable: four fake players choose (the last one only 4 s after you, so the roll goes on after your choice, as with a slow player), you click your choice, and the roll ends when everyone has chosen or the timer runs out (no choice = pass)
 
 - **Need / Greed recommendation**: a glow on the matching button of each loot roll, for your own character: Greed when your class can't use the item, it's lighter armour than yours, or it isn't gear; Need for an upgrade over what you wear (scored with rough per-spec stat values) or a recipe or material for one of your professions. Gear above your level is judged the same way (keeping gear for later is common practice), with the level it needs. A blue glow on Greed means the item is not for your spec but is an upgrade for another spec of your class. Hover over the bar under the roll to see why. The spec is chosen per character in the options (*Recommandation* page) or with `/whorolled spec`, because Forever may not tell addons your talents.
@@ -42,13 +42,13 @@ The same things are available as commands, `/whorolled` (or `/wroll`):
 | `/whorolled history` | show or hide the history |
 | `/whorolled feed` | open or close the list of recent rolls |
 | `/whorolled test [1-10]` | play fake rolls, one by default (`/whorolled test 5`: five at once, stacked like real rolls) |
-| `/whorolled move` | show a green anchor to drag the loot roll frames (and their panels) anywhere; close it (X) to lock. The position is saved |
-| `/whorolled reset` | give the loot roll position back to the game (after a `/reload`) |
+| `/whorolled move` | show a green anchor to drag the loot roll frames (and their panels) anywhere, and a blue one for the "you won" notification; close them (X) to lock. The positions are saved |
+| `/whorolled reset` | give the loot roll position back to the game (after a `/reload`), and the "you won" notification's at once |
 | `/whorolled attach` | toggle the bar under the loot rolls |
 | `/whorolled spec [n]` | list or choose this character's spec, for the recommendation |
 | `/whorolled advice [item]` | explain the recommendation for an item (shift-click it) |
 | `/whorolled source auto\|api\|chat` | where roll data comes from (`auto`: the loot history API when the client has it) |
-| `/whorolled positions` | print where the loot rolls and the recent rolls button are (to set the defaults) |
+| `/whorolled positions` | print where the loot rolls, the recent rolls button and the "you won" notification are (to set the defaults) |
 | `/whorolled status` | diagnostic info (client build, API present, source in use, active rolls) |
 | `/whorolled debug` | print each loot event in the chat |
 | `/whorolled clear` | erase the history |
