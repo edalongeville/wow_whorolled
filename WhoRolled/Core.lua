@@ -327,6 +327,7 @@ local function OnEvent(self, event, ...)
     BuildStateMap()
     BuildChatPatterns()
     if ns.ApplyRollPosition then ns.ApplyRollPosition() end
+    if ns.ApplyAlertPosition then ns.ApplyAlertPosition() end
     if ns.InitFeed then ns.InitFeed() end
     if ns.BuildOptions then ns.BuildOptions() end
     self:RegisterEvent("START_LOOT_ROLL")
@@ -478,7 +479,7 @@ SlashCmdList.WHOROLLED = function(msg)
       if not p then return L.POS_DEFAULT end
       return ("{ %q, %q, %d, %d }"):format(p[1], p[2], math.floor(p[3] + 0.5), math.floor(p[4] + 0.5))
     end
-    Print(L.POSITIONS:format(fmt(s.rollPos), fmt(s.feedPos)))
+    Print(L.POSITIONS:format(fmt(s.rollPos), fmt(s.feedPos), fmt(s.alertPos)))
   elseif cmd == "windows" then
     ns.DescribeWindows(Print)
   elseif cmd == "advice" then

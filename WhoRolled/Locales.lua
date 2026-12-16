@@ -22,9 +22,11 @@ L.OFF = "off"
 L.SOURCE = "Data source: %s (in use: %s)"
 L.ATTACH = "Bar under the loot rolls: %s"
 L.MOVE_LABEL = "WhoRolled – loot rolls\nDrag me, then close (X) to lock"
-L.MOVE_UNLOCKED = "Drag the green box to place the loot rolls, then close it (X) to lock."
+L.MOVE_CENTER = "Center horizontally"
+L.MOVE_ALERT_LABEL = "WhoRolled – \"you won\" notification\nDrag me, then close (X) to lock"
+L.MOVE_UNLOCKED = "Drag the green box to place the loot rolls and the blue one to place the \"you won\" notification, then close them (X) to lock."
 L.MOVE_LOCKED = "Loot roll position locked."
-L.MOVE_RESET = "Loot roll position reset: /reload to give them back to the game."
+L.MOVE_RESET = "Loot roll and notification positions reset: /reload to give the loot rolls back to the game."
 L.OPT_INTRO = "Shows who chose Need, Greed or Pass on each loot roll. Also in the add-on menu by the minimap "
   .. "(left click: options, right click: history)."
 L.OPT_DISPLAY = "Display"
@@ -49,7 +51,7 @@ L.ITEM_SILVERLEAF = "Silverleaf"
 L.ITEM_COPPER_ORE = "Copper Ore"
 L.ITEM_PEACEBLOOM = "Peacebloom"
 L.ITEM_MAGEWEAVE = "Mageweave Cloth"
-L.OPT_MOVE = "Move the loot rolls"
+L.OPT_MOVE = "Move rolls + notification"
 L.OPT_LOCK = "Lock the loot rolls"
 L.OPT_RESET_POS = "Reset position"
 L.OPT_TEST = "Test roll"
@@ -130,7 +132,7 @@ L.FEED_TT_TITLE = "Rolls in progress"
 L.FEED_MORE_PLAYERS = "+%d more"
 L.FEED_SPEC_PROMPT = "Choose your spec to get a Need / Greed recommendation on each roll:"
 L.FEED_SPEC_CLICK = "Click to change"
-L.POSITIONS = "Positions (send them to whoever sets the defaults): loot rolls %s; recent rolls button %s"
+L.POSITIONS = "Positions (send them to whoever sets the defaults): loot rolls %s; recent rolls button %s; \"you won\" notification %s"
 L.POS_DEFAULT = "default"
 L.FEED_OPT_TITLE = "Recent rolls"
 L.FEED_OPT_INTRO = "A button on screen that opens the list of the last loot rolls: who chose what, who won. "
@@ -151,8 +153,8 @@ L.HELP = {
   "/whorolled – open the options",
   "/whorolled history – show or hide the history",
   "/whorolled feed – open or close the list of recent rolls",
-  "/whorolled move – move the loot roll frames",
-  "/whorolled reset – give the loot roll position back to the game",
+  "/whorolled move – move the loot roll frames and the \"you won\" notification",
+  "/whorolled reset – give the loot roll and notification positions back to the game",
   "/whorolled test [1-10] – play fake rolls (one by default) to check the display",
   "/whorolled attach – toggle the bar under the loot rolls",
   "/whorolled spec [n] – list or choose this character's spec (for the recommendation)",
@@ -229,9 +231,11 @@ if GetLocale() == "frFR" then
   L.SOURCE = "Source des données : %s (utilisée : %s)"
   L.ATTACH = "Barre sous les jets de butin : %s"
   L.MOVE_LABEL = "WhoRolled – jets de butin\nDéplacez-moi, puis fermez (X) pour verrouiller"
-  L.MOVE_UNLOCKED = "Déplacez le cadre vert pour placer les jets de butin, puis fermez-le (X) pour verrouiller."
+  L.MOVE_CENTER = "Centrer horizontalement"
+  L.MOVE_ALERT_LABEL = "WhoRolled – notification « Vous avez gagné »\nDéplacez-moi, puis fermez (X) pour verrouiller"
+  L.MOVE_UNLOCKED = "Déplacez le cadre vert pour placer les jets de butin et le bleu pour la notification « Vous avez gagné », puis fermez-les (X) pour verrouiller."
   L.MOVE_LOCKED = "Position des jets de butin verrouillée."
-  L.MOVE_RESET = "Position des jets de butin réinitialisée : /reload pour la rendre au jeu."
+  L.MOVE_RESET = "Positions des jets de butin et de la notification réinitialisées : /reload pour rendre les jets de butin au jeu."
   L.OPT_INTRO = "Affiche qui a choisi Besoin, Cupidité ou Passer sur chaque jet de butin. Aussi dans le menu "
     .. "des add-ons près de la minicarte (clic gauche : options, clic droit : historique)."
   L.OPT_DISPLAY = "Affichage"
@@ -256,7 +260,7 @@ if GetLocale() == "frFR" then
   L.ITEM_COPPER_ORE = "Minerai de cuivre"
   L.ITEM_PEACEBLOOM = "Pacifique"
   L.ITEM_MAGEWEAVE = "Étoffe de tisse-mage"
-  L.OPT_MOVE = "Déplacer les jets de butin"
+  L.OPT_MOVE = "Déplacer jets + notification"
   L.OPT_LOCK = "Verrouiller les jets de butin"
   L.OPT_RESET_POS = "Position par défaut"
   L.OPT_TEST = "Jet de test"
@@ -287,7 +291,7 @@ if GetLocale() == "frFR" then
   L.FEED_MORE_PLAYERS = "+%d autres"
   L.FEED_SPEC_PROMPT = "Choisissez votre spécialisation pour avoir une recommandation Besoin / Cupidité sur chaque jet :"
   L.FEED_SPEC_CLICK = "Clic pour changer"
-  L.POSITIONS = "Positions : jets de butin %s ; bouton des derniers jets %s"
+  L.POSITIONS = "Positions : jets de butin %s ; bouton des derniers jets %s ; notification « Vous avez gagné » %s"
   L.POS_DEFAULT = "par défaut"
   L.FEED_OPT_TITLE = "Derniers jets"
   L.FEED_OPT_INTRO = "Un bouton à l'écran qui ouvre la liste des derniers jets de butin : qui a choisi quoi, qui a gagné. "
@@ -308,8 +312,8 @@ if GetLocale() == "frFR" then
     "/whorolled – ouvrir les options",
     "/whorolled history – afficher ou masquer l'historique",
     "/whorolled feed – ouvrir ou fermer la liste des derniers jets",
-    "/whorolled move – déplacer les jets de butin",
-    "/whorolled reset – rendre la position des jets de butin au jeu",
+    "/whorolled move – déplacer les jets de butin et la notification « Vous avez gagné »",
+    "/whorolled reset – rendre au jeu la position des jets de butin et de la notification",
     "/whorolled test [1-10] – simuler des jets (un par défaut) pour vérifier l'affichage",
     "/whorolled attach – activer/désactiver la barre sous les jets de butin",
     "/whorolled spec [n] – lister ou choisir la spécialisation de ce personnage (pour la recommandation)",
