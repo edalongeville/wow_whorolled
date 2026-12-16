@@ -323,6 +323,17 @@ describe("moving the roll frames", function()
     assert.are.equal(env.WhoRolledRollAnchor, rel)
   end)
 
+  it("centers the roll windows horizontally at the same height", function()
+    env.SlashCmdList.WHOROLLED("move")
+    local a = env.WhoRolledRollAnchor
+    a:ClearAllPoints()
+    a:SetPoint("BOTTOM", env.UIParent, "BOTTOM", -250, 340)
+    a.center._scripts.OnClick(a.center)
+    assert.are.same({ "BOTTOM", "BOTTOM", 0, 340 }, env.WhoRolledDB.settings.rollPos)
+    local _, rel = env.GroupLootContainer:GetPoint(1)
+    assert.are.equal(a, rel)
+  end)
+
   it("forgets the position on reset", function()
     env.SlashCmdList.WHOROLLED("move")
     dragAnchorTo(0, 0)
@@ -373,6 +384,17 @@ describe("moving the \"you won\" notification", function()
     assert.are.equal(1, #env.AlertFrame._points)
     -- the roll windows did not move
     assert.is_nil(env.WhoRolledDB.settings.rollPos)
+  end)
+
+  it("centers the notification horizontally at the same height", function()
+    env.SlashCmdList.WHOROLLED("move")
+    local a = env.WhoRolledAlertAnchor
+    a:ClearAllPoints()
+    a:SetPoint("BOTTOM", env.UIParent, "BOTTOM", 410, 520)
+    a.center._scripts.OnClick(a.center)
+    assert.are.same({ "BOTTOM", "BOTTOM", 0, 520 }, env.WhoRolledDB.settings.alertPos)
+    local _, rel = env.AlertFrame:GetPoint(1)
+    assert.are.equal(a, rel)
   end)
 
   it("pins the notifications again after a reload", function()

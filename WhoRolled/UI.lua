@@ -425,9 +425,30 @@ local function RollRoot()
   return _G.GroupLootContainer or _G.GroupLootFrame1
 end
 
+-- A "Center horizontally" button at the bottom of a move box: puts the box in the middle of the
+-- screen's width, at the same height, then saves it through the box's OnDragStop.
+local function AddCenterButton(box)
+  local b = CreateFrame("Button", nil, box, "UIPanelButtonTemplate")
+  b:SetSize(170, 20)
+  b:SetPoint("BOTTOM", box, "BOTTOM", 0, 6)
+  b:SetText(L.MOVE_CENTER)
+  b:SetScript("OnClick", function()
+    local bottom = box:GetBottom()
+    if not bottom then
+      local _, _, _, _, y = box:GetPoint(1)
+      bottom = y or 0
+    end
+    box:ClearAllPoints()
+    box:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, bottom)
+    box:GetScript("OnDragStop")(box)
+  end)
+  box.center = b
+  return b
+end
+
 local function CreateAnchor()
   anchor = CreateFrame("Frame", "WhoRolledRollAnchor", UIParent, BACKDROP_TEMPLATE)
-  anchor:SetSize(280, 44)
+  anchor:SetSize(280, 66)
   anchor:SetFrameStrata("DIALOG")
   anchor:SetMovable(true)
   anchor:SetClampedToScreen(true)
@@ -436,7 +457,7 @@ local function CreateAnchor()
   ApplyBackdrop(anchor)
   if anchor.SetBackdropColor then anchor:SetBackdropColor(0.1, 0.4, 0.1, 0.8) end
   anchor.text = anchor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  anchor.text:SetPoint("CENTER")
+  anchor.text:SetPoint("TOP", anchor, "TOP", 0, -8)
   anchor.text:SetText(L.MOVE_LABEL)
   -- close button = lock, so nothing has to be typed
   local close = CreateFrame("Button", nil, anchor, "UIPanelCloseButton")
@@ -449,6 +470,7 @@ local function CreateAnchor()
     WhoRolledDB.settings.rollPos = { point, relPoint, x, y }
     ns.ApplyRollPosition()
   end)
+  AddCenterButton(anchor)
   anchor:Hide()
 end
 
@@ -521,7 +543,7 @@ local function CreateAlertAnchor()
   ApplyBackdrop(alertAnchor)
   if alertAnchor.SetBackdropColor then alertAnchor:SetBackdropColor(0.1, 0.25, 0.55, 0.8) end
   alertAnchor.text = alertAnchor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  alertAnchor.text:SetPoint("CENTER")
+  alertAnchor.text:SetPoint("TOP", alertAnchor, "TOP", 0, -14)
   alertAnchor.text:SetText(L.MOVE_ALERT_LABEL)
   local close = CreateFrame("Button", nil, alertAnchor, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", alertAnchor, "TOPRIGHT", 2, 2)
@@ -533,6 +555,7 @@ local function CreateAlertAnchor()
     WhoRolledDB.settings.alertPos = { point, relPoint, x, y }
     ns.ApplyAlertPosition()
   end)
+  AddCenterButton(alertAnchor)
   alertAnchor:Hide()
 end
 

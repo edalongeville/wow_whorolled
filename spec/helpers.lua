@@ -55,6 +55,12 @@ M.FrameMethods = {
   GetSize = function(self) return self._width or nil, self._height or nil end,
   GetLeft = function() return 100 end,
   GetTop = function() return 300 end,
+  -- the y offset of a BOTTOM point on UIParent, enough for the move boxes
+  GetBottom = function(self)
+    local p = self._points and self._points[1]
+    if p and p[1] == "BOTTOM" and p[3] == "BOTTOM" then return p[5] end
+    return 200
+  end,
   GetWidth = function(self) return self._width or 240 end,
   ClearAllPoints = function(self) self._points = {} end,
   SetPoint = function(self, ...)
@@ -185,11 +191,14 @@ function M.alertFrame()
   return f
 end
 
--- Frames created with a template, in creation order (the options widgets).
+-- Frames created with a template, in creation order (the options widgets: the move boxes' own
+-- buttons are left out).
 function M.widgets(template)
   local t = {}
   for _, c in ipairs(M.created) do
-    if c.template == template then t[#t + 1] = c.frame end
+    local p = c.frame._parent
+    local inBox = p and (p == M.env.WhoRolledRollAnchor or p == M.env.WhoRolledAlertAnchor)
+    if c.template == template and not inBox then t[#t + 1] = c.frame end
   end
   return t
 end
